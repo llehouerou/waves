@@ -86,15 +86,14 @@ Download the `.deb` from the [releases](https://github.com/llehouerou/waves/rele
 sudo apt install ./waves_*_linux_amd64.deb
 ```
 
-### openSUSE / Fedora
+### Fedora / openSUSE
 
-The `.rpm` is unsigned and names its ALSA dependency as openSUSE does (`libasound2`). On openSUSE:
+Download the `.rpm` from the [releases](https://github.com/llehouerou/waves/releases). It is unsigned:
 
 ```bash
-sudo zypper --no-gpg-checks install ./waves_*_linux_amd64.rpm
+sudo dnf install ./waves_*_linux_amd64.rpm                      # Fedora
+sudo zypper --no-gpg-checks install ./waves_*_linux_amd64.rpm   # openSUSE
 ```
-
-Fedora has no package of that name and refuses the `.rpm`: use the `tar.gz` there, with `sudo dnf install alsa-lib`.
 
 ### Nix
 
