@@ -1,7 +1,7 @@
 <h1 align="center">Waves</h1>
 
 <p align="center">
-  A keyboard-driven terminal music player for Linux with Soulseek downloads, MusicBrainz tagging, Last.fm scrobbling, and radio mode.
+  A terminal music player that also gets the music: it lists new releases, downloads them from Soulseek, tags them with MusicBrainz, imports them into your library and plays them.
 </p>
 
 <p align="center">
@@ -18,8 +18,20 @@
 
 > **Note:** This project is in active development. Some features may be incomplete.
 
-## Features
+## From a new release to your queue
 
+Waves does in one keyboard-driven program the jobs usually split between a release tracker and downloader (such as Lidarr), a tagger (such as beets or Picard) and a player:
+
+1. **Find**: `f n` lists the recent and upcoming albums of the artists in your library, and of artists Last.fm considers close to them.
+2. **Download**: `Enter` on one of them, or `f d` to look up any album on MusicBrainz, then download it from Soulseek through [slskd](https://github.com/slskd/slskd), among results filtered by format and track count.
+3. **Tag and import**: `i` on a finished download tags it from its MusicBrainz release, renames it with a Picard-compatible pattern, fetches its cover and adds it to the library.
+4. **Play**: library, playlists and a persistent queue, with Last.fm scrobbling, lyrics, and a radio mode that keeps the queue filled with tracks of your library by similar artists.
+
+Each step is optional. Downloads need a running slskd; scrobbling, radio mode and releases by similar artists need a Last.fm API key. With neither, waves is a player for the music you already have.
+
+It runs on Linux, with builds for macOS and Windows: see [Platforms](#platforms).
+
+## Features
 - **Library Browser**: Browse music by Artist > Album > Track hierarchy
 - **File Browser**: Navigate filesystem with file/folder deletion
 - **Playlists**: Create, organize, and manage playlists with folder hierarchy
@@ -35,12 +47,54 @@
 - **Radio Mode**: Endless playback with Last.fm similar artists and intelligent track selection
 - **Lyrics**: Lyrics that follow playback, from a `.lrc` file next to the track or from lrclib
 - **Export**: Copy music from the library or the queue to a removable device or a folder
-- **Media Keys**: MPRIS support for media keys and desktop widgets (Linux)
-- **Desktop Notifications**: Optional notifications for track changes and finished imports (Linux)
+- **Media Keys**: MPRIS support for media keys and desktop widgets (Linux, FreeBSD)
+- **Desktop Notifications**: Optional notifications for track changes and finished imports (Linux, FreeBSD)
 - **Mouse Support**: Click to navigate, select tracks, and control playback
 - **State Persistence**: Queue and navigation saved between sessions
 
+## Platforms
+
+| Platform | Release build | Status |
+|----------|---------------|--------|
+| Linux x86_64 | `tar.gz`, `.deb`, `.rpm` | Developed on Linux; CI and the tests run there |
+| macOS (Intel and Apple silicon) | `tar.gz` | Built at each release, not run in CI |
+| Windows x86_64 | `zip` | Built at each release, not run in CI |
+| FreeBSD | none | [Third-party port](#third-party-packages) |
+
+The macOS and Windows binaries are cross-compiled from the same code at each release. Nothing runs them before they are published, so expect rough edges and please [report](https://github.com/llehouerou/waves/issues) what you find.
+
+What depends on the platform:
+
+- **Media keys (MPRIS) and desktop notifications** go through D-Bus and are built on Linux and FreeBSD only. On macOS and Windows, `[notifications]` has no effect.
+- **Export to a removable device**: devices are detected on Linux only. Export to a folder is offered on every platform.
+- **Album art on Windows**: waves cannot ask the terminal which image protocol it supports, and draws unicode half blocks unless [`WAVES_IMAGE_PROTOCOL`](#album-art-protocol) is set.
+- **Audio**: the Linux build plays through ALSA and needs its library (`libasound2` on Debian/Ubuntu and openSUSE, `alsa-lib` on Fedora and Arch). The macOS and Windows builds need no extra library.
+
+The configuration file is `.config/waves/config.toml` in your home directory on every platform (`%USERPROFILE%` on Windows).
+
 ## Installation
+
+### Release binaries
+
+Each [release](https://github.com/llehouerou/waves/releases) has an archive for Linux (`linux_amd64.tar.gz`), macOS (`darwin_amd64.tar.gz`, `darwin_arm64.tar.gz`) and Windows (`windows_amd64.zip`), with a `checksums.txt`. Extract it and put `waves` (`waves.exe` on Windows) in your `PATH`. The binaries are not code-signed or notarized.
+
+### Debian / Ubuntu
+
+Download the `.deb` from the [releases](https://github.com/llehouerou/waves/releases), then:
+
+```bash
+sudo apt install ./waves_*_linux_amd64.deb
+```
+
+### openSUSE / Fedora
+
+The `.rpm` is unsigned and names its ALSA dependency as openSUSE does (`libasound2`). On openSUSE:
+
+```bash
+sudo zypper --no-gpg-checks install ./waves_*_linux_amd64.rpm
+```
+
+Fedora has no package of that name and refuses the `.rpm`: use the `tar.gz` there, with `sudo dnf install alsa-lib`.
 
 ### Nix
 
@@ -68,13 +122,25 @@ nix run github:llehouerou/waves
 yay -S waves-bin
 ```
 
+### Third-party packages
+
+These are maintained by others, not by this project, and may lag behind a release:
+
+- **FreeBSD**: the [`audio/waves`](https://www.freshports.org/audio/waves/) port, `pkg install waves`
+- **Windows (Scoop)**: the [`hoilc/scoop-lemon`](https://github.com/hoilc/scoop-lemon) bucket:
+
+  ```
+  scoop bucket add lemon https://github.com/hoilc/scoop-lemon
+  scoop install lemon/waves
+  ```
+
 ### From Source
 
 ```bash
 go install github.com/llehouerou/waves@latest
 ```
 
-Requires Go 1.25+ and ALSA development libraries (`libasound2-dev` on Debian/Ubuntu, `alsa-lib` on Arch).
+Requires Go 1.25+. On Linux it also needs a C compiler and the ALSA development libraries (`libasound2-dev` on Debian/Ubuntu, `alsa-lib` on Arch); the macOS and Windows builds need neither.
 
 ## Development
 
@@ -374,7 +440,7 @@ cache_ttl_days = 7           # Cache TTL in days
 
 ### Desktop Notifications
 
-Desktop notifications are available on Linux via D-Bus. They are disabled by default and must be enabled in `config.toml`:
+Desktop notifications are available on Linux and FreeBSD via D-Bus. They are disabled by default and must be enabled in `config.toml`:
 
 ```toml
 [notifications]
@@ -389,7 +455,7 @@ Notifications use the system notification daemon and support album art display w
 
 ### Media Keys (MPRIS)
 
-On Linux, waves registers on the session bus as an MPRIS player, with nothing to configure. Media keys, `playerctl` and desktop widgets can play, pause, stop, skip, seek and set the volume, and they show the current track.
+On Linux and FreeBSD, waves registers on the session bus as an MPRIS player, with nothing to configure. Media keys, `playerctl` and desktop widgets can play, pause, stop, skip, seek and set the volume, and they show the current track.
 
 ### Lyrics
 
@@ -397,7 +463,7 @@ On Linux, waves registers on the session bus as an MPRIS player, with nothing to
 
 ### Export
 
-`e` in the library or the queue copies the selected music to an export target: a removable device or a folder. Targets are remembered, and exports run in the background.
+`e` in the library or the queue copies the selected music to an export target: a removable device (detected on Linux only) or a folder. Targets are remembered, and exports run in the background.
 
 ### File Renaming (Import)
 
