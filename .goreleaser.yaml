@@ -64,6 +64,11 @@ nfpms:
       - rpm
     dependencies:
       - libasound2
+    overrides:
+      rpm:
+        dependencies:
+          # The library itself: its package is libasound2 on openSUSE, alsa-lib on Fedora.
+          - "libasound.so.2()(64bit)"
 
 checksum:
   name_template: "checksums.txt"
