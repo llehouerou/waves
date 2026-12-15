@@ -449,7 +449,7 @@ func TestDownload_ReleaseGroupResultMsg(t *testing.T) {
 func TestDownload_ViewShowsSearchPrompt(t *testing.T) {
 	h := newDownloadPopup()
 
-	if err := h.AssertViewContains("Search artist"); err != "" {
+	if err := h.AssertViewContains("Type an artist name, then press Enter."); err != "" {
 		t.Error(err)
 	}
 }

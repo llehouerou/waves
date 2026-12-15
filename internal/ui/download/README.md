@@ -34,6 +34,10 @@ read and how many MusicBrainz has ("2000 of 6235 release groups read from MusicB
 the line stays while the list is shown, whatever the albums-only filter or the
 deduplication leave of it, and goes with the list on backspace.
 
+Phase 1 is one screen: the search field stays above the artists the last search found,
+which stay listed while the query is edited. The table dims the loose matches
+(MusicBrainz score under 60); the description comes last, cut first.
+
 1. User searches for an artist (MusicBrainz)
 2. User selects release group (album)
 3. User selects specific release (for track count)
@@ -57,10 +61,10 @@ deduplication leave of it, and goes with the list on backspace.
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                 │
 │  StateSearch ───[enter]───► StateArtistSearching                │
-│                                     │                           │
-│                            [ArtistSearchResultMsg]              │
-│                                     ▼                           │
-│                             StateArtistResults                  │
+│     ▲    │                          │                           │
+│     │  [↓]            [ArtistSearchResultMsg]                   │
+│ [↑ first row, /, ⌫]                 ▼  (none found: StateSearch)│
+│     │    └────────────────► StateArtistResults                  │
 │                                     │                           │
 └─────────────────────────────────────┼───────────────────────────┘
                                       │ [enter]

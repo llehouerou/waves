@@ -85,7 +85,8 @@ func (m *Model) listCursor() *cursor.Cursor {
 	switch {
 	case m.state.IsReleasesPhase():
 		return &m.relCursors[m.relTab]
-	case m.state == StateArtistResults:
+	case m.state.IsSearchPhase():
+		// The artists found stay listed while the query is edited.
 		return &m.artistCursor
 	case m.state.IsReleaseGroupPhase():
 		return &m.releaseGroupCursor
@@ -131,10 +132,8 @@ func (m *Model) view() fit.View {
 
 	var v fit.View
 	switch m.state { //nolint:exhaustive // phase 0 returns above
-	case StateSearch, StateArtistSearching:
+	case StateSearch, StateArtistSearching, StateArtistResults:
 		v = m.searchView()
-	case StateArtistResults:
-		v = m.artistView()
 	case StateReleaseGroupLoading, StateReleaseGroupResults:
 		v = m.releaseGroupView()
 	case StateReleaseLoading, StateReleaseResults, StateReleaseDetailsLoading:
@@ -269,14 +268,20 @@ func (m *Model) help() string {
 	case StateReleasesLoading, StateReleasesResults:
 		return m.releasesHelp(m.releasesWidth())
 	case StateSearch:
+		if len(m.artistResults) > 0 {
+			return fit.Widest(width,
+				"Enter: Search | ↓: Artists found | Esc: Close",
+				"↵ search · ↓ artists · esc",
+			)
+		}
 		return "Enter: Search | Esc: Close"
 	case StateArtistSearching:
-		return "Searching artists... | Esc: Close"
+		return "Searching MusicBrainz... | Esc: Close"
 	case StateArtistResults:
 		return fit.Widest(width,
-			"↑/↓: Navigate | Enter: Select | Backspace: Back | Esc: Close",
-			"↑/↓: Move | Enter: Select | Backspace: Back | Esc: Close",
-			"↵ select · ⌫ back · esc",
+			"↑/↓: Move | Enter: Releases | /: Edit search | Esc: Close",
+			"↵ releases · / edit search · ↑↓ · esc",
+			"↵ releases · / search · esc",
 		)
 	case StateReleaseGroupLoading:
 		return "Loading releases... | Esc: Close"

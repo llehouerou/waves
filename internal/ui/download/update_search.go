@@ -2,131 +2,140 @@ package download
 
 import (
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
 
-// handleSearchPhaseKey handles keyboard input in the search phase.
+// handleSearchPhaseKey handles keyboard input in the search phase: the search
+// field, then the list of the artists found under it.
 func (m *Model) handleSearchPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	// In StateSearch, only handle Enter - let other keys go to textinput
-	if m.state == StateSearch {
-		if msg.String() == keyEnter {
-			cmd := m.handleSearchEnter()
-			return m, cmd
-		}
-		// Return nil to let the key fall through to textinput
-		return nil, nil
+	switch m.state { //nolint:exhaustive // only the search phase reaches here
+	case StateSearch:
+		return m.handleSearchFieldKey(msg)
+	case StateArtistResults:
+		return m.handleArtistListKey(msg)
 	}
+	return m, nil // searching: only esc, handled upstream
+}
 
-	// In other search phase states (ArtistResults, ArtistSearching)
+// handleSearchFieldKey handles a key typed in the search field. A key it
+// does not take returns a nil popup: the field takes it.
+func (m *Model) handleSearchFieldKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case keyEnter:
-		cmd := m.handleSearchEnter()
+		cmd := m.searchArtists()
+		return m, cmd
+	case keyDown:
+		if len(m.artistResults) > 0 {
+			m.browseArtists()
+		}
+		return m, nil
+	}
+	return nil, nil
+}
+
+// handleArtistListKey handles a key in the list of the artists found.
+func (m *Model) handleArtistListKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
+	n := len(m.artistResults)
+	switch msg.String() {
+	case keyEnter:
+		cmd := m.selectArtist()
 		return m, cmd
 	case keyUp, "k":
-		if m.state == StateArtistResults {
-			m.moveCursor(&m.artistCursor, m.artistCursor.Pos()-1, len(m.artistResults))
+		if m.artistCursor.Pos() == 0 {
+			m.editSearch()
+			return m, nil
 		}
+		m.moveCursor(&m.artistCursor, m.artistCursor.Pos()-1, n)
 	case keyDown, "j":
-		if m.state == StateArtistResults {
-			m.moveCursor(&m.artistCursor, m.artistCursor.Pos()+1, len(m.artistResults))
-		}
+		m.moveCursor(&m.artistCursor, m.artistCursor.Pos()+1, n)
 	case keyHome, "g":
-		if m.state == StateArtistResults {
-			m.moveCursor(&m.artistCursor, 0, len(m.artistResults))
-		}
+		m.moveCursor(&m.artistCursor, 0, n)
 	case keyEnd, "G":
-		if m.state == StateArtistResults {
-			m.moveCursor(&m.artistCursor, len(m.artistResults)-1, len(m.artistResults))
-		}
+		m.moveCursor(&m.artistCursor, n-1, n)
+	case "/":
+		m.editSearch()
 	case keyBackspace:
-		m.handleSearchBack()
+		// Back in the field, the key erases as it would there.
+		m.editSearch()
+		var cmd tea.Cmd
+		m.searchInput, cmd = m.searchInput.Update(msg)
+		return m, cmd
 	}
 	return m, nil
 }
 
-// handleSearchEnter processes Enter key in the search phase.
-func (m *Model) handleSearchEnter() tea.Cmd {
-	//nolint:exhaustive // Only handling search phase states
-	switch m.state {
-	case StateSearch:
-		query := m.searchInput.Value()
-		if query == "" {
-			return nil
-		}
-		m.searchQuery = query
-		m.state = StateArtistSearching
-		m.statusMsg = "Searching artists..."
-		m.errorMsg = ""
-		return m.waiting.Ask(mbworkflow.SearchArtists(m.mbClient, query))
-
-	case StateArtistResults:
-		pos := m.artistCursor.Pos()
-		if len(m.artistResults) == 0 || pos >= len(m.artistResults) {
-			return nil
-		}
-		selected := m.artistResults[pos]
-		m.selectedArtist = &selected
-		m.state = StateReleaseGroupLoading
-		m.statusMsg = "Loading releases..."
-		return m.waiting.Ask(mbworkflow.ArtistReleaseGroups(m.mbClient, selected.ID))
-
-	case StateArtistSearching:
-		// No action during loading
-		return nil
-
-	default:
-		// Other states handled by different phase handlers
+// searchArtists searches the artists the query of the field names.
+func (m *Model) searchArtists() tea.Cmd {
+	query := strings.TrimSpace(m.searchInput.Value())
+	if query == "" {
 		return nil
 	}
+	m.searchQuery = query
+	m.state = StateArtistSearching
+	m.searchInput.Blur()
+	m.statusMsg = fmt.Sprintf("Searching MusicBrainz for %q...", query)
+	m.errorMsg = ""
+	return m.waiting.Ask(mbworkflow.SearchArtists(m.mbClient, query))
 }
 
-// handleSearchBack processes Backspace key in the search phase.
-func (m *Model) handleSearchBack() {
-	//nolint:exhaustive // Only handling search phase states
-	switch m.state {
-	case StateSearch:
-		// Let backspace be handled by text input (delete character)
-	case StateArtistResults:
-		// Go back to search
-		m.state = StateSearch
-		m.searchInput.Focus()
-		m.artistResults = nil
-		m.artistCursor.Reset()
-		m.statusMsg = ""
-		m.errorMsg = ""
-	case StateArtistSearching:
-		// No escape action in loading state
-	default:
-		// Other states handled by different phase handlers
+// selectArtist goes on with the artist under the cursor: its releases.
+func (m *Model) selectArtist() tea.Cmd {
+	pos := m.artistCursor.Pos()
+	if pos >= len(m.artistResults) {
+		return nil
 	}
+	selected := m.artistResults[pos]
+	m.selectedArtist = &selected
+	m.state = StateReleaseGroupLoading
+	m.statusMsg = "Loading releases..."
+	m.errorMsg = ""
+	return m.waiting.Ask(mbworkflow.ArtistReleaseGroups(m.mbClient, selected.ID))
 }
 
-// handleArtistSearchResult processes artist search results, if the popup
-// waits for them.
+// browseArtists moves from the search field to the list of the artists
+// found.
+func (m *Model) browseArtists() {
+	m.state = StateArtistResults
+	m.searchInput.Blur()
+}
+
+// editSearch moves from the list of the artists found back to the search
+// field, the artists staying listed.
+func (m *Model) editSearch() {
+	m.state = StateSearch
+	m.searchInput.Focus()
+	m.searchInput.CursorEnd()
+}
+
+// handleArtistSearchResult lists the artists a search found, if the popup
+// waits for them, and moves to their list; with none, the field keeps the
+// focus.
 func (m *Model) handleArtistSearchResult(msg mbworkflow.ArtistSearchResultMsg) (popup.Popup, tea.Cmd) {
 	if !m.waiting.Take(msg.Request) {
 		return m, nil
 	}
+	m.statusMsg = ""
 	if msg.Err != nil {
-		m.state = StateSearch
 		m.errorMsg = fmt.Sprintf("Search error: %v", msg.Err)
-		m.statusMsg = ""
-		m.searchInput.Focus()
+		m.editSearch()
 		return m, nil
 	}
 
 	m.artistResults = msg.Artists
-	m.artistCursor.Reset()
-	m.state = StateArtistResults
-	m.statusMsg = ""
-
-	if len(m.artistResults) == 0 {
-		m.statusMsg = "No artists found"
+	if m.artistResults == nil {
+		m.artistResults = []core.MBArtist{}
 	}
-
+	m.artistCursor.Reset()
+	if len(m.artistResults) == 0 {
+		m.editSearch()
+		return m, nil
+	}
+	m.browseArtists()
 	return m, nil
 }

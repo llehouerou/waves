@@ -81,10 +81,6 @@ func TestLists_CutALongNameToItsColumn(t *testing.T) {
 			m.state = StateArtistResults
 			m.artistResults = []core.MBArtist{{Name: name, Type: "Group", Country: "RU"}}
 		}, "Group"},
-		{"artist disambiguation", func(m *Model, name string) {
-			m.state = StateArtistResults
-			m.artistResults = []core.MBArtist{{Name: "Кино", Disambiguation: name, Type: "Group", Country: "RU"}}
-		}, "Group"},
 		{"release group", func(m *Model, name string) {
 			m.state = StateReleaseGroupResults
 			m.selectedArtist = &core.MBArtist{Name: "Кино"}
