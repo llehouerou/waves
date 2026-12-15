@@ -3,6 +3,7 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/download"
 	exportui "github.com/llehouerou/waves/internal/ui/export"
+	"github.com/llehouerou/waves/internal/ui/headerbar"
 	"github.com/llehouerou/waves/internal/ui/importpopup"
 	"github.com/llehouerou/waves/internal/ui/lastfmauth"
 	lyricsui "github.com/llehouerou/waves/internal/ui/lyrics"
@@ -195,18 +197,67 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// Route mouse events to focused component
-	if m.Navigation.IsQueueFocused() && m.Layout.IsQueueVisible() {
+	// A popup or the search covers the panels: what is under them takes nothing.
+	if m.Popups.ActivePopup() != popupctl.None || m.Input.IsSearchActive() {
+		return m, nil
+	}
+
+	// The panel under the pointer takes the event, in its own coordinates; a
+	// click focuses it first, the wheel leaves the focus alone.
+	mouse := msg.Mouse()
+	target, origin, ok := m.panelAt(image.Pt(mouse.X, mouse.Y))
+	if !ok {
+		return m, nil
+	}
+	if _, click := msg.(tea.MouseClickMsg); click && m.Navigation.Focus() != target {
+		m.SetFocus(target)
+	}
+	msg = relativeTo(msg, origin)
+
+	if target == navctl.FocusQueue {
 		panel, cmd := m.Layout.QueuePanel().Update(msg)
 		m.Layout.SetQueuePanel(panel)
 		return m, cmd
 	}
+	return m.handleNavigatorMouse(msg)
+}
 
-	if m.Navigation.IsNavigatorFocused() {
-		return m.handleNavigatorMouse(msg)
+// panelAt returns the panel drawn at the screen cell p and its top-left cell,
+// or false when no panel is there. The navigator is under the header bar; the
+// queue is right of it, or below it in narrow mode.
+func (m *Model) panelAt(p image.Point) (navctl.FocusTarget, image.Point, bool) {
+	top := headerbar.Height
+	nav := image.Rect(0, top, m.Layout.NavigatorWidth(), top+m.NavigatorHeight())
+	if p.In(nav) {
+		return navctl.FocusNavigator, nav.Min, true
 	}
+	if !m.Layout.IsQueueVisible() {
+		return navctl.FocusNavigator, image.Point{}, false
+	}
+	queue := image.Rect(nav.Max.X, top, nav.Max.X+m.Layout.QueueWidth(), top+m.QueueHeight())
+	if m.Layout.IsNarrowMode() {
+		queue = image.Rect(0, nav.Max.Y, m.Layout.QueueWidth(), nav.Max.Y+m.QueueHeight())
+	}
+	return navctl.FocusQueue, queue.Min, p.In(queue)
+}
 
-	return m, nil
+// relativeTo returns msg with its cell counted from origin.
+func relativeTo(msg tea.MouseMsg, origin image.Point) tea.MouseMsg {
+	switch msg := msg.(type) {
+	case tea.MouseClickMsg:
+		msg.X, msg.Y = msg.X-origin.X, msg.Y-origin.Y
+		return msg
+	case tea.MouseReleaseMsg:
+		msg.X, msg.Y = msg.X-origin.X, msg.Y-origin.Y
+		return msg
+	case tea.MouseWheelMsg:
+		msg.X, msg.Y = msg.X-origin.X, msg.Y-origin.Y
+		return msg
+	case tea.MouseMotionMsg:
+		msg.X, msg.Y = msg.X-origin.X, msg.Y-origin.Y
+		return msg
+	}
+	return msg
 }
 
 // isMouseOnPlayerBar returns true if the mouse event is within the player bar area.
@@ -223,6 +274,12 @@ func (m Model) isMouseOnPlayerBar(msg tea.MouseMsg) bool {
 }
 
 func (m Model) handleNavigatorMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+	if m.Navigation.ViewMode() == navctl.ViewDownloads {
+		var cmd tea.Cmd
+		m.DownloadsView, cmd = m.DownloadsView.Update(msg)
+		return m, cmd
+	}
+
 	// Album view handles its own mouse events (including middle click)
 	if m.Navigation.IsAlbumViewActive() {
 		return m.routeMouseToNavigator(msg)
