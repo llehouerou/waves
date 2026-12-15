@@ -130,7 +130,7 @@ func TestHandlePlaybackKeys(t *testing.T) {
 		mock := testPlayer(m.Core)
 		mock.SetState(player.Playing)
 
-		result := m.handlePlaybackKeys(" ")
+		result := m.handlePlaybackKeys("space")
 
 		if !result.Handled {
 			t.Error("expected space to be handled")

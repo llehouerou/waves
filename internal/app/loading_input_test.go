@@ -6,7 +6,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
@@ -17,10 +17,10 @@ import (
 // quit, the others are dropped (issue #276).
 
 var (
-	rightClick = tea.MouseMsg{X: 60, Y: 20, Action: tea.MouseActionPress, Button: tea.MouseButtonRight}
-	ctrlC      = tea.KeyMsg{Type: tea.KeyCtrlC}
-	f2         = tea.KeyMsg{Type: tea.KeyF2}
-	quitKeys   = []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("q")}, ctrlC}
+	rightClick = tea.MouseClickMsg{X: 60, Y: 20, Button: tea.MouseRight}
+	ctrlC      = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+	f2         = tea.KeyPressMsg{Code: tea.KeyF2}
+	quitKeys   = []tea.KeyPressMsg{{Code: 'q', Text: "q"}, ctrlC}
 )
 
 // input hands msg, a key or a mouse event, to Update and returns the command
@@ -75,11 +75,11 @@ func TestLoading_InputBeforeInitializationIsDropped(t *testing.T) {
 		msg  tea.Msg
 	}{
 		{"h", keyMsg("h")},
-		{"left", tea.KeyMsg{Type: tea.KeyLeft}},
+		{"left", tea.KeyPressMsg{Code: tea.KeyLeft}},
 		{"V", keyMsg("V")},
 		{"f2", f2},
-		{"f3", tea.KeyMsg{Type: tea.KeyF3}},
-		{"f4", tea.KeyMsg{Type: tea.KeyF4}},
+		{"f3", tea.KeyPressMsg{Code: tea.KeyF3}},
+		{"f4", tea.KeyPressMsg{Code: tea.KeyF4}},
 		{"right click", rightClick},
 	}
 	for _, sit := range waitingSituations {
@@ -88,7 +88,7 @@ func TestLoading_InputBeforeInitializationIsDropped(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
 					s := newWaitingStartup(t, sit.firstLaunch, sit.showing)
 					before := s.m
-					view := before.View()
+					view := before.View().Content
 
 					if cmd := s.input(in.msg); cmd != nil {
 						t.Error("returns a command")
@@ -96,7 +96,7 @@ func TestLoading_InputBeforeInitializationIsDropped(t *testing.T) {
 					if !reflect.DeepEqual(s.m, before) {
 						t.Error("changes the model")
 					}
-					if got := s.m.View(); got != view {
+					if got := s.m.View().Content; got != view {
 						t.Errorf("changes the screen:\n%s\nwant:\n%s", got, view)
 					}
 				})
@@ -141,7 +141,7 @@ func TestLoading_InputUnderTheLoadingScreenIsDropped(t *testing.T) {
 		{"?", func(*startup) tea.Msg { return keyMsg("?") }},
 		{"-", func(*startup) tea.Msg { return keyMsg("-") }},
 		{"wheel over the player bar", func(s *startup) tea.Msg {
-			return tea.MouseMsg{Y: s.m.PlayerBarRow() - 1, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown}
+			return tea.MouseWheelMsg{Y: s.m.PlayerBarRow() - 1, Button: tea.MouseWheelDown}
 		}},
 	}
 	for _, in := range inputs {

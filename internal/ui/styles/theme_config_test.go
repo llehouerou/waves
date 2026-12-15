@@ -3,6 +3,8 @@ package styles
 import (
 	"testing"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/llehouerou/waves/internal/config"
 )
 
@@ -133,28 +135,28 @@ func TestNewTheme_AllOverrides(t *testing.T) {
 	}
 
 	// Direct mappings
-	if theme.Primary != testRed {
+	if theme.Primary != lipgloss.Color(testRed) {
 		t.Errorf("Primary = %q, want %s", theme.Primary, testRed)
 	}
-	if theme.Secondary != testGreen {
+	if theme.Secondary != lipgloss.Color(testGreen) {
 		t.Errorf("Secondary = %q, want %s", theme.Secondary, testGreen)
 	}
-	if theme.FgBase != "#ffffff" {
+	if theme.FgBase != lipgloss.Color("#ffffff") {
 		t.Errorf("FgBase = %q, want #ffffff", theme.FgBase)
 	}
-	if theme.FgMuted != "#888888" {
+	if theme.FgMuted != lipgloss.Color("#888888") {
 		t.Errorf("FgMuted = %q, want #888888", theme.FgMuted)
 	}
-	if theme.BgBase != "#000000" {
+	if theme.BgBase != lipgloss.Color("#000000") {
 		t.Errorf("BgBase = %q, want #000000", theme.BgBase)
 	}
-	if theme.Border != "#444444" {
+	if theme.Border != lipgloss.Color("#444444") {
 		t.Errorf("Border = %q, want #444444", theme.Border)
 	}
-	if theme.BorderFocus != testRed {
+	if theme.BorderFocus != lipgloss.Color(testRed) {
 		t.Errorf("BorderFocus = %q, want %s", theme.BorderFocus, testRed)
 	}
-	if theme.Warning != testGreen {
+	if theme.Warning != lipgloss.Color(testGreen) {
 		t.Errorf("Warning = %q, want %s", theme.Warning, testGreen)
 	}
 	if theme.Success != defaultTheme.Success {
@@ -183,10 +185,10 @@ func TestNewTheme_SingleOverride(t *testing.T) {
 		t.Fatalf("NewTheme() error = %v", err)
 	}
 
-	if theme.Primary != testRed {
+	if theme.Primary != lipgloss.Color(testRed) {
 		t.Errorf("Primary = %q, want %s", theme.Primary, testRed)
 	}
-	if theme.BorderFocus != testRed {
+	if theme.BorderFocus != lipgloss.Color(testRed) {
 		t.Errorf("BorderFocus = %q, want %s", theme.BorderFocus, testRed)
 	}
 	if theme.Secondary != defaultTheme.Secondary {
@@ -204,7 +206,7 @@ func TestNewTheme_ShortHex(t *testing.T) {
 		t.Fatalf("NewTheme() error = %v", err)
 	}
 
-	if theme.Primary != testRed {
+	if theme.Primary != lipgloss.Color(testRed) {
 		t.Errorf("Primary = %q, want %s", theme.Primary, testRed)
 	}
 }
@@ -229,7 +231,7 @@ func TestInitTheme(t *testing.T) {
 	}
 
 	// T() should now return the customised theme
-	if T().Primary != "#ff0000" {
+	if T().Primary != lipgloss.Color("#ff0000") {
 		t.Errorf("T().Primary = %q, want #ff0000", T().Primary)
 	}
 }

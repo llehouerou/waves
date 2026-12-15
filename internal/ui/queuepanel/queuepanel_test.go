@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/playback"
 	"github.com/llehouerou/waves/internal/ui/action"
@@ -15,13 +15,13 @@ import (
 // Every gesture that changes the queue must leave it untouched and ask for
 // the change as one action instead.
 func TestEditGestures_EmitIntents(t *testing.T) {
-	runes := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	runes := func(s string) tea.KeyPressMsg { return tea.KeyPressMsg{Code: tea.KeyExtended, Text: s} }
 	tests := []struct {
 		name     string
 		current  int
 		cursor   int
 		selected []int
-		key      tea.KeyMsg
+		key      tea.KeyPressMsg
 		want     action.Action
 	}{
 		{"delete cursor track", 0, 1, nil, runes("d"), RemoveTracks{Indices: []int{1}}},
@@ -31,9 +31,9 @@ func TestEditGestures_EmitIntents(t *testing.T) {
 		{"clear with nothing playing", -1, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 2, 3}}},
 		// Bubble Tea reports shift+j as the rune J, never as "shift+j".
 		{"move cursor track down (J)", 0, 1, nil, runes("J"), MoveTracks{Indices: []int{1}, Delta: 1}},
-		{"move cursor track down (shift+down)", 0, 1, nil, tea.KeyMsg{Type: tea.KeyShiftDown}, MoveTracks{Indices: []int{1}, Delta: 1}},
+		{"move cursor track down (shift+down)", 0, 1, nil, tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift}, MoveTracks{Indices: []int{1}, Delta: 1}},
 		{"move selection up (K)", 0, 0, []int{3, 1}, runes("K"), MoveTracks{Indices: []int{1, 3}, Delta: -1}},
-		{"move selection up (shift+up)", 0, 0, []int{3, 1}, tea.KeyMsg{Type: tea.KeyShiftUp}, MoveTracks{Indices: []int{1, 3}, Delta: -1}},
+		{"move selection up (shift+up)", 0, 0, []int{3, 1}, tea.KeyPressMsg{Code: tea.KeyUp, Mod: tea.ModShift}, MoveTracks{Indices: []int{1, 3}, Delta: -1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -67,7 +67,7 @@ func TestMoveOutOfQueue_EmitsNothing(t *testing.T) {
 	m.SetSize(60, 10)
 	m.SetFocused(true)
 
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyShiftUp}); cmd != nil {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyUp, Mod: tea.ModShift}); cmd != nil {
 		t.Errorf("moving the first track up emitted %#v", cmd())
 	}
 }
@@ -79,7 +79,7 @@ func TestEscape_ClearsSelection(t *testing.T) {
 	m.SetFocused(true)
 	markRows(&m, 1)
 
-	m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	if m.HasSelection() {
 		t.Error("selection after esc, want none")
@@ -95,7 +95,7 @@ func TestEscape_WithNothingSelected_Leaves(t *testing.T) {
 	m.SetSize(60, 10)
 	m.SetFocused(true)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	if cmd == nil {
 		t.Fatal("esc with nothing selected emitted nothing, want Leave")
@@ -122,7 +122,7 @@ func newStaleSelectionModel(t *testing.T) (Model, playback.Service) {
 }
 
 func TestStaleSelection_NamesOnlyTracksOfTheQueue(t *testing.T) {
-	runes := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	runes := func(s string) tea.KeyPressMsg { return tea.KeyPressMsg{Code: tea.KeyExtended, Text: s} }
 	m, _ := newStaleSelectionModel(t)
 
 	if view := stripANSI(m.View()); !strings.Contains(view, "[3 selected]") {
@@ -140,7 +140,7 @@ func TestStaleSelection_NamesOnlyTracksOfTheQueue(t *testing.T) {
 		t.Fatalf("cursor at %d after d", pos)
 	}
 
-	for _, key := range []tea.KeyMsg{runes("F"), {Type: tea.KeyCtrlA}, runes("L")} {
+	for _, key := range []tea.KeyPressMsg{runes("F"), {Code: 'a', Mod: tea.ModCtrl}, runes("L")} {
 		m.Update(key) // must not panic
 	}
 
@@ -185,7 +185,7 @@ func TestMoveSelection_LeavesTheMovedTracksMarked(t *testing.T) {
 	m.SetFocused(true)
 	markRows(&m, 0)
 
-	m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("J")})
+	m, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyExtended, Text: "J"})
 	msg, ok := cmd().(action.Msg)
 	move, isMove := msg.Action.(MoveTracks)
 	if !ok || !isMove {
@@ -206,13 +206,13 @@ func TestMoveSelection_LeavesTheMovedTracksMarked(t *testing.T) {
 // One cursor key moves the queue cursor by exactly one line: the list moves
 // it, and the action the key resolves to in the queue adds no second move.
 func TestCursorKeys_MoveOneLine(t *testing.T) {
-	runes := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	runes := func(s string) tea.KeyPressMsg { return tea.KeyPressMsg{Code: tea.KeyExtended, Text: s} }
 	tests := []struct {
 		name     string
-		down, up tea.KeyMsg
+		down, up tea.KeyPressMsg
 	}{
 		{"j and k", runes("j"), runes("k")},
-		{"down and up", tea.KeyMsg{Type: tea.KeyDown}, tea.KeyMsg{Type: tea.KeyUp}},
+		{"down and up", tea.KeyPressMsg{Code: tea.KeyDown}, tea.KeyPressMsg{Code: tea.KeyUp}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

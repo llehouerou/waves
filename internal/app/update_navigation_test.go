@@ -4,7 +4,7 @@ package app
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/navigator"
 	"github.com/llehouerou/waves/internal/ui/search"
@@ -42,7 +42,7 @@ func TestHandleScanResult_IgnoresStaleScanMessages(t *testing.T) {
 	searchCalled = false
 	m.Input.Search().SetSearchFunc(ftsSearchFunc) // Reset to track calls
 	// Type a character to trigger updateMatches which calls searchFunc
-	m.Input.UpdateSearch(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m.Input.UpdateSearch(tea.KeyPressMsg{Code: 'a', Text: string('a')})
 
 	if !searchCalled {
 		t.Fatal("expected FTS searchFunc to be called when typing")
@@ -65,7 +65,7 @@ func TestHandleScanResult_IgnoresStaleScanMessages(t *testing.T) {
 	// Step 5: Verify searchFunc is still working on the returned model
 	// (not cleared by stale message)
 	searchCalled = false
-	newM.Input.UpdateSearch(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}})
+	newM.Input.UpdateSearch(tea.KeyPressMsg{Code: 'b', Text: string('b')})
 
 	if !searchCalled {
 		t.Error("FTS searchFunc was cleared by stale scan message - this is the bug!")

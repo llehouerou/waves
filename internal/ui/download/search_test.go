@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 )
@@ -45,7 +45,7 @@ func searchingPopup(t *testing.T, dls *fakeDownloads) *Model {
 	m.releasesRaw = []core.MBRelease{{ID: "rel-trust", Title: "Trust"}}
 	m.reapplyReleaseFilters()
 	m.state = StateReleaseResults
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m.Update(cmd())
 	return m
 }

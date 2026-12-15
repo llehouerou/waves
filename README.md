@@ -67,7 +67,6 @@ What depends on the platform:
 
 - **Media keys (MPRIS) and desktop notifications** go through D-Bus and are built on Linux and FreeBSD only. On macOS and Windows, `[notifications]` has no effect.
 - **Export to a removable device**: devices are detected on Linux only. Export to a folder is offered on every platform.
-- **Album art on Windows**: waves cannot ask the terminal which image protocol it supports, and draws unicode half blocks unless [`WAVES_IMAGE_PROTOCOL`](#album-art-protocol) is set.
 - **Audio**: the Linux build plays through ALSA and needs its library (`libasound2` on Debian/Ubuntu and openSUSE, `alsa-lib` on Fedora and Arch). The macOS and Windows builds need no extra library.
 
 The configuration file is `.config/waves/config.toml` in your home directory on every platform (`%USERPROFILE%` on Windows).
@@ -532,7 +531,7 @@ border = "#585858"      # Unfocused borders
 
 ### Album Art Protocol
 
-waves asks the terminal which image protocol it supports. Set the `WAVES_IMAGE_PROTOCOL` environment variable to override it: `kitty`, `sixel`, `blocks` (unicode half blocks), or `none` to disable album art.
+waves asks the terminal which image protocol it supports. Set the `WAVES_IMAGE_PROTOCOL` environment variable to override it: `kitty`, `sixel`, `iterm2`, `blocks` (unicode half blocks), or `none` to disable album art. Inside tmux, Kitty graphics need `set -g allow-passthrough on`.
 
 ## License
 

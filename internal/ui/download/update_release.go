@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
@@ -13,7 +13,7 @@ import (
 )
 
 // handleReleasePhaseKey handles keyboard input in the release phase.
-func (m *Model) handleReleasePhaseKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleReleasePhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case keyEnter:
 		cmd := m.handleReleaseEnter()

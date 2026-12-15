@@ -4,7 +4,7 @@ package popupctl
 import (
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/albumpreset"
 	"github.com/llehouerou/waves/internal/core"
@@ -365,7 +365,7 @@ func (p *Manager) LibrarySources() *librarysources.Model {
 
 // HandleKey routes key events to the active popup.
 // Returns (handled, cmd) where handled is true if a popup consumed the key.
-func (p *Manager) HandleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
+func (p *Manager) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 	// Error popup: dismiss on any key
 	if p.errorMsg != "" {
 		p.errorMsg = ""
@@ -393,6 +393,25 @@ func (p *Manager) HandleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 	}
 
 	// Route to popup's Update
+	updated, cmd := pop.Update(msg)
+	p.popups[active] = updated
+	return true, cmd
+}
+
+// HandlePaste routes a paste to the active popup, which types it into its text
+// field if it shows one. Returns (handled, cmd) like HandleKey.
+func (p *Manager) HandlePaste(msg tea.PasteMsg) (bool, tea.Cmd) {
+	if p.errorMsg != "" {
+		return true, nil
+	}
+	active := p.ActivePopup()
+	if active == None {
+		return false, nil
+	}
+	pop := p.popups[active]
+	if active == ScanReport || pop == nil {
+		return true, nil
+	}
 	updated, cmd := pop.Update(msg)
 	p.popups[active] = updated
 	return true, cmd

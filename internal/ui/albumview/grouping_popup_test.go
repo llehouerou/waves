@@ -3,7 +3,7 @@ package albumview
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
@@ -58,7 +58,7 @@ func TestGroupingPopup_NavigateDown(t *testing.T) {
 	h.SendDown()
 
 	// Select it and apply
-	h.SendKey(" ")
+	h.SendKey("space")
 	h.SendEnter()
 
 	result := getGroupingApplied(t, h)
@@ -76,7 +76,7 @@ func TestGroupingPopup_NavigateWithJK(t *testing.T) {
 	h.SendKey("j") // -> Year
 	h.SendKey("k") // -> Label
 
-	h.SendKey(" ") // Select Label
+	h.SendKey("space") // Select Label
 	h.SendEnter()
 
 	result := getGroupingApplied(t, h)
@@ -93,7 +93,7 @@ func TestGroupingPopup_NavigationBoundsTop(t *testing.T) {
 	h.SendUp()
 
 	// Should still be at Artist (first field)
-	h.SendKey(" ")
+	h.SendKey("space")
 	h.SendEnter()
 
 	result := getGroupingApplied(t, h)
@@ -108,11 +108,11 @@ func TestGroupingPopup_ToggleSelection(t *testing.T) {
 	h := newTestGroupingPopup(nil, SortDesc, DateFieldBest)
 
 	// Select first field (Artist)
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	// Move down and select another (Genre)
 	h.SendDown()
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	h.SendEnter()
 
@@ -133,7 +133,7 @@ func TestGroupingPopup_DeselectField(t *testing.T) {
 	h := newTestGroupingPopup(initial, SortDesc, DateFieldBest)
 
 	// Deselect Artist (cursor starts at 0)
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	h.SendEnter()
 
@@ -170,7 +170,7 @@ func TestGroupingPopup_ChangeSortOrder(t *testing.T) {
 	}
 
 	// Toggle sort order with space
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	h.SendEnter()
 
@@ -233,7 +233,7 @@ func TestGroupingPopup_CycleDateField(t *testing.T) {
 	h.SendDown() // Past sort order to date field
 
 	// Cycle with space
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	h.SendEnter()
 
@@ -276,7 +276,7 @@ func TestGroupingPopup_ReorderUp(t *testing.T) {
 	h.SendDown()
 
 	// Move it up with K
-	h.SendMsg(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("K")})
+	h.SendMsg(tea.KeyPressMsg{Code: tea.KeyExtended, Text: "K"})
 
 	h.SendEnter()
 
@@ -299,7 +299,7 @@ func TestGroupingPopup_ReorderDown(t *testing.T) {
 
 	// Cursor is at Artist (position 0)
 	// Move it down with J
-	h.SendMsg(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("J")})
+	h.SendMsg(tea.KeyPressMsg{Code: tea.KeyExtended, Text: "J"})
 
 	h.SendEnter()
 
@@ -319,7 +319,7 @@ func TestGroupingPopup_ReorderOnlyIfSelected(t *testing.T) {
 
 	// Cursor is at Artist (position 0, not selected)
 	// Try to reorder - should do nothing
-	h.SendMsg(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("J")})
+	h.SendMsg(tea.KeyPressMsg{Code: tea.KeyExtended, Text: "J"})
 
 	h.SendEnter()
 
@@ -337,10 +337,10 @@ func TestGroupingPopup_Cancel(t *testing.T) {
 	h := newTestGroupingPopup(initial, SortDesc, DateFieldBest)
 
 	// Make some changes
-	h.SendKey(" ") // Deselect
-	h.SendDown()   // Move down
-	h.SendKey(" ") // Select different field
-	h.SendEscape() // Cancel
+	h.SendKey("space") // Deselect
+	h.SendDown()       // Move down
+	h.SendKey("space") // Select different field
+	h.SendEscape()     // Cancel
 
 	assertGroupingCanceled(t, h)
 }
@@ -401,7 +401,7 @@ func TestGroupingPopup_NavigateBackFromOptions(t *testing.T) {
 	h.SendUp()
 
 	// Should be back in field list at last field (Added)
-	h.SendKey(" ") // Toggle Added
+	h.SendKey("space") // Toggle Added
 	h.SendEnter()
 
 	result := getGroupingApplied(t, h)
@@ -420,7 +420,7 @@ func TestGroupingPopup_NoOptionsWhenNoSelection(t *testing.T) {
 	}
 
 	// Select last field and apply
-	h.SendKey(" ")
+	h.SendKey("space")
 	h.SendEnter()
 
 	result := getGroupingApplied(t, h)
@@ -508,7 +508,7 @@ func TestGroupingPopup_InactiveIgnoresInput(t *testing.T) {
 	h := testutil.NewPopupHarness(p)
 	h.ClearCommands()
 
-	h.SendKey(" ")
+	h.SendKey("space")
 	h.SendEnter()
 
 	if len(h.Commands()) != 0 {

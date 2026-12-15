@@ -1,7 +1,7 @@
 // internal/app/update_input.go
 package app
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // handleInputMsg routes input-related messages.
 func (m Model) handleInputMsg(msg InputMessage) (tea.Model, tea.Cmd) {

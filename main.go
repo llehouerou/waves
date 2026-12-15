@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app"
 	"github.com/llehouerou/waves/internal/config"
@@ -67,7 +67,7 @@ func run() int {
 		return 1
 	}
 
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	p := tea.NewProgram(m, app.ProgramOptions()...)
 
 	// Run closes the core however the program ends, not only on the quit key.
 	if err := app.Run(p, m.Core); err != nil {

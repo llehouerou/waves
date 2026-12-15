@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/action"
 )
@@ -334,7 +334,7 @@ func TestModel_Update_KeyNavigation_Down(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Move down
-	nav, cmd := nav.Update(tea.KeyMsg{Type: tea.KeyDown})
+	nav, cmd := nav.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 
 	if nav.SelectedID() != "folder2" {
 		t.Errorf("after down, selection = %q, want folder2", nav.SelectedID())
@@ -350,9 +350,9 @@ func TestModel_Update_KeyNavigation_Up(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Move down first
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyDown})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	// Then up
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyUp})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyUp})
 
 	if nav.SelectedID() != "folder1" {
 		t.Errorf("after up, selection = %q, want folder1", nav.SelectedID())
@@ -362,7 +362,7 @@ func TestModel_Update_KeyNavigation_Up(t *testing.T) {
 func TestModel_Update_KeyNavigation_J(t *testing.T) {
 	nav := newTestNavigator(t)
 
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'j', Text: string('j')})
 
 	if nav.SelectedID() != "folder2" {
 		t.Errorf("after j, selection = %q, want folder2", nav.SelectedID())
@@ -373,9 +373,9 @@ func TestModel_Update_KeyNavigation_K(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Move down first
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'j', Text: string('j')})
 	// Then up with k
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'k', Text: string('k')})
 
 	if nav.SelectedID() != "folder1" {
 		t.Errorf("after k, selection = %q, want folder1", nav.SelectedID())
@@ -386,7 +386,7 @@ func TestModel_Update_KeyNavigation_Right(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Cursor is on folder1 which is a container
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRight})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 
 	if nav.Current().ID() != "folder1" {
 		t.Errorf("after right, current = %q, want folder1", nav.Current().ID())
@@ -397,9 +397,9 @@ func TestModel_Update_KeyNavigation_Left(t *testing.T) {
 	nav := newTestNavigatorWithParent(t)
 
 	// First navigate into folder1
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRight})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	// Then go back
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyLeft})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("after left, current = %q, want root", nav.Current().ID())
@@ -414,7 +414,7 @@ func TestModel_Update_KeyNavigation_Left(t *testing.T) {
 func TestModel_Update_KeyNavigation_L(t *testing.T) {
 	nav := newTestNavigator(t)
 
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'l', Text: string('l')})
 
 	if nav.Current().ID() != "folder1" {
 		t.Errorf("after l, current = %q, want folder1", nav.Current().ID())
@@ -425,9 +425,9 @@ func TestModel_Update_KeyNavigation_H(t *testing.T) {
 	nav := newTestNavigatorWithParent(t)
 
 	// Navigate in first
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'l', Text: string('l')})
 	// Then back with h
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'h', Text: string('h')})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("after h, current = %q, want root", nav.Current().ID())
@@ -437,7 +437,7 @@ func TestModel_Update_KeyNavigation_H(t *testing.T) {
 func TestModel_Update_KeyNavigation_Enter(t *testing.T) {
 	nav := newTestNavigator(t)
 
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	if nav.Current().ID() != "folder1" {
 		t.Errorf("after enter, current = %q, want folder1", nav.Current().ID())
@@ -448,8 +448,8 @@ func TestModel_Update_KeyNavigation_Enter_NonContainer(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Move to file1 (not a container)
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyDown})
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyDown})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 
 	// Verify we're on file1
 	if nav.SelectedID() != "file1" {
@@ -457,7 +457,7 @@ func TestModel_Update_KeyNavigation_Enter_NonContainer(t *testing.T) {
 	}
 
 	// Enter on non-container should do nothing
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// Should still be at root
 	if nav.Current().ID() != "root" {
@@ -469,7 +469,7 @@ func TestModel_Update_KeyNavigation_G(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// G should go to end
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'G', Text: string('G')})
 
 	if nav.SelectedID() != "file1" {
 		t.Errorf("after G, selection = %q, want file1", nav.SelectedID())
@@ -480,10 +480,10 @@ func TestModel_Update_KeyNavigation_gg(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Go to end first
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'G', Text: string('G')})
 	// Then gg to go to start
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}})
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'g', Text: string('g')})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'g', Text: string('g')})
 
 	if nav.SelectedID() != "folder1" {
 		t.Errorf("after gg, selection = %q, want folder1", nav.SelectedID())
@@ -493,9 +493,7 @@ func TestModel_Update_KeyNavigation_gg(t *testing.T) {
 func TestModel_Update_Mouse_WheelDown(t *testing.T) {
 	nav := newTestNavigator(t)
 
-	nav, _ = nav.Update(tea.MouseMsg{
-		Button: tea.MouseButtonWheelDown,
-	})
+	nav, _ = nav.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 
 	if nav.SelectedID() != "folder2" {
 		t.Errorf("after wheel down, selection = %q, want folder2", nav.SelectedID())
@@ -506,9 +504,9 @@ func TestModel_Update_Mouse_WheelUp(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Move down first
-	nav, _ = nav.Update(tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	nav, _ = nav.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 	// Then wheel up
-	nav, _ = nav.Update(tea.MouseMsg{Button: tea.MouseButtonWheelUp})
+	nav, _ = nav.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
 
 	if nav.SelectedID() != "folder1" {
 		t.Errorf("after wheel up, selection = %q, want folder1", nav.SelectedID())
@@ -519,7 +517,7 @@ func TestModel_Update_Mouse_WheelUp_AtTop(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Already at top, wheel up should return false (no change)
-	nav, cmd := nav.Update(tea.MouseMsg{Button: tea.MouseButtonWheelUp})
+	nav, cmd := nav.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
 
 	if nav.SelectedID() != "folder1" {
 		t.Errorf("should stay on folder1, got %q", nav.SelectedID())
@@ -533,10 +531,10 @@ func TestModel_Update_Mouse_WheelDown_AtBottom(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Go to bottom
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: 'G', Text: string('G')})
 
 	// Wheel down at bottom should return nil cmd
-	nav, cmd := nav.Update(tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	nav, cmd := nav.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 
 	if nav.SelectedID() != "file1" {
 		t.Errorf("should stay on file1, got %q", nav.SelectedID())
@@ -550,10 +548,7 @@ func TestModel_Update_Mouse_MiddleClick(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Middle click should navigate into container
-	nav, _ = nav.Update(tea.MouseMsg{
-		Button: tea.MouseButtonMiddle,
-		Action: tea.MouseActionPress,
-	})
+	nav, _ = nav.Update(tea.MouseClickMsg{Button: tea.MouseMiddle})
 
 	if nav.Current().ID() != "folder1" {
 		t.Errorf("after middle click, current = %q, want folder1", nav.Current().ID())
@@ -564,13 +559,10 @@ func TestModel_Update_Mouse_RightClick(t *testing.T) {
 	nav := newTestNavigatorWithParent(t)
 
 	// Navigate into folder first
-	nav, _ = nav.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// Right click should go back
-	nav, _ = nav.Update(tea.MouseMsg{
-		Button: tea.MouseButtonRight,
-		Action: tea.MouseActionPress,
-	})
+	nav, _ = nav.Update(tea.MouseClickMsg{Button: tea.MouseRight})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("after right click, current = %q, want root", nav.Current().ID())
@@ -581,10 +573,7 @@ func TestModel_Update_Mouse_RightClick_AtRoot(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Right click at root should do nothing
-	nav, cmd := nav.Update(tea.MouseMsg{
-		Button: tea.MouseButtonRight,
-		Action: tea.MouseActionPress,
-	})
+	nav, cmd := nav.Update(tea.MouseClickMsg{Button: tea.MouseRight})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("should stay at root, got %q", nav.Current().ID())
@@ -598,10 +587,7 @@ func TestModel_Update_Mouse_Release_Ignored(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// Mouse release should be ignored
-	nav, cmd := nav.Update(tea.MouseMsg{
-		Button: tea.MouseButtonMiddle,
-		Action: tea.MouseActionRelease,
-	})
+	nav, cmd := nav.Update(tea.MouseReleaseMsg{Button: tea.MouseMiddle})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("release should be ignored, current = %q", nav.Current().ID())
@@ -675,7 +661,7 @@ func TestModel_Left_AtRoot(t *testing.T) {
 	nav := newTestNavigator(t)
 
 	// At root, left should do nothing
-	nav, cmd := nav.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	nav, cmd := nav.Update(tea.KeyPressMsg{Code: tea.KeyLeft})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("should stay at root, got %q", nav.Current().ID())
@@ -692,7 +678,7 @@ func TestModel_Right_OnNonContainer(t *testing.T) {
 	nav.FocusByName("File1.mp3")
 
 	// Right on non-container should do nothing
-	nav, cmd := nav.Update(tea.KeyMsg{Type: tea.KeyRight})
+	nav, cmd := nav.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("should stay at root, got %q", nav.Current().ID())
@@ -709,10 +695,7 @@ func TestModel_MiddleClick_OnNonContainer(t *testing.T) {
 	nav.FocusByName("File1.mp3")
 
 	// Middle click on non-container should do nothing
-	nav, cmd := nav.Update(tea.MouseMsg{
-		Button: tea.MouseButtonMiddle,
-		Action: tea.MouseActionPress,
-	})
+	nav, cmd := nav.Update(tea.MouseClickMsg{Button: tea.MouseMiddle})
 
 	if nav.Current().ID() != "root" {
 		t.Errorf("should stay at root, got %q", nav.Current().ID())
@@ -733,10 +716,7 @@ func TestModel_MiddleClick_EmptyList(t *testing.T) {
 	nav.height = 20
 
 	// Middle click with no items should do nothing
-	nav, cmd := nav.Update(tea.MouseMsg{
-		Button: tea.MouseButtonMiddle,
-		Action: tea.MouseActionPress,
-	})
+	nav, cmd := nav.Update(tea.MouseClickMsg{Button: tea.MouseMiddle})
 
 	if cmd != nil {
 		t.Error("middle click on empty should return nil cmd")
@@ -864,10 +844,10 @@ func assertRefused(t *testing.T, before, after Model[mockNode], cmd tea.Cmd) {
 
 func TestModel_EnteringAContainerThatCannotBeListedMovesNothing(t *testing.T) {
 	moves := map[string]tea.Msg{
-		"l":            tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")},
-		"right":        tea.KeyMsg{Type: tea.KeyRight},
-		"enter":        tea.KeyMsg{Type: tea.KeyEnter},
-		"middle click": tea.MouseMsg{Button: tea.MouseButtonMiddle, Action: tea.MouseActionPress},
+		"l":            tea.KeyPressMsg{Code: tea.KeyExtended, Text: "l"},
+		"right":        tea.KeyPressMsg{Code: tea.KeyRight},
+		"enter":        tea.KeyPressMsg{Code: tea.KeyEnter},
+		"middle click": tea.MouseClickMsg{Button: tea.MouseMiddle},
 	}
 	for name, move := range moves {
 		t.Run(name, func(t *testing.T) {
@@ -890,9 +870,9 @@ func TestModel_EnteringAContainerThatCannotBeListedMovesNothing(t *testing.T) {
 
 func TestModel_GoingToAParentThatCannotBeListedMovesNothing(t *testing.T) {
 	moves := map[string]tea.Msg{
-		"h":           tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("h")},
-		"left":        tea.KeyMsg{Type: tea.KeyLeft},
-		"right click": tea.MouseMsg{Button: tea.MouseButtonRight, Action: tea.MouseActionPress},
+		"h":           tea.KeyPressMsg{Code: tea.KeyExtended, Text: "h"},
+		"left":        tea.KeyPressMsg{Code: tea.KeyLeft},
+		"right click": tea.MouseClickMsg{Button: tea.MouseRight},
 	}
 	for name, move := range moves {
 		t.Run(name, func(t *testing.T) {

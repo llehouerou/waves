@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/tags"
@@ -34,7 +34,7 @@ func (m *Model) Init() tea.Cmd {
 // Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (uipopup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	case TagsReadMsg:
 		return m.handleTagsRead(msg)
@@ -68,7 +68,7 @@ func (m *Model) complete() tea.Msg {
 }
 
 // handleKey handles key presses based on current state.
-func (m *Model) handleKey(msg tea.KeyMsg) (uipopup.Popup, tea.Cmd) {
+func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
 	key := msg.String()
 
 	// Handle search input mode first
@@ -101,7 +101,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) (uipopup.Popup, tea.Cmd) {
 }
 
 // handleSearchInput handles key presses in search mode.
-func (m *Model) handleSearchInput(msg tea.KeyMsg) (uipopup.Popup, tea.Cmd) {
+func (m *Model) handleSearchInput(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
 	key := msg.String()
 
 	switch key {

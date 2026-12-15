@@ -2,7 +2,7 @@
 package list
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/cursor"
@@ -103,7 +103,7 @@ func (m *Model[T]) Update(msg tea.Msg, listLen int) Result {
 			return Result{Action: ActionMiddleClick, Index: row}
 		}
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.cursor.HandleKey(msg.String(), listLen, height) {
 			return Result{Index: -1}
 		}

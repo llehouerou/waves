@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/icons"
@@ -280,7 +280,7 @@ func TestReleasesSearch_FiltersAndClears(t *testing.T) {
 	h.SendKey("m")
 	h.SendKey("o")
 	// Space arrives as KeySpace, not as a rune, and must reach the query.
-	h.SendSpecialKey(tea.KeySpace)
+	h.SendKey("space")
 	if m.relQuery != "mo " {
 		t.Fatalf("query = %q, want %q", m.relQuery, "mo ")
 	}

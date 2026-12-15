@@ -3,11 +3,11 @@ package scanreport
 
 import (
 	"fmt"
+	"image/color"
 	"sort"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui"
@@ -161,8 +161,8 @@ func unreadNames(paths []string) []string {
 }
 
 // renderCategory renders label with the count of paths and up to maxShown of them.
-func (m Model) renderCategory(sb *strings.Builder, label string, paths []string, color lipgloss.Color, maxShown int) {
-	labelStyle := styles.T().BaseStyle().Foreground(color)
+func (m Model) renderCategory(sb *strings.Builder, label string, paths []string, labelColor color.Color, maxShown int) {
+	labelStyle := styles.T().BaseStyle().Foreground(labelColor)
 	sb.WriteString(render.EmptyLine(2))
 	sb.WriteString(labelStyle.Render(fmt.Sprintf("%s: %d", label, len(paths))))
 	sb.WriteString("\n")

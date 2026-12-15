@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/handler"
 	"github.com/llehouerou/waves/internal/app/navctl"
@@ -54,11 +54,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	// Standard tea messages first
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if m.loadingState != loadingDone {
 			return m.handleStartupKey(msg)
 		}
 		return m.handleKeyMsg(msg)
+	case tea.PasteMsg:
+		if m.loadingState != loadingDone {
+			return m, nil
+		}
+		return m.handlePaste(msg)
 	case tea.MouseMsg:
 		if m.loadingState != loadingDone {
 			return m, nil // the normal UI is not on screen
@@ -66,6 +71,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleMouseMsg(msg)
 	case tea.WindowSizeMsg:
 		return m.handleWindowSize(msg)
+	case tea.ImageSupportMsg:
+		return m.handleImageSupport(msg)
 
 	// Category-based routing for local messages
 	case LoadingMessage:
@@ -170,8 +177,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	// Handle scroll on player bar for volume control (with debounce)
 	if m.isMouseOnPlayerBar(msg) {
-		switch msg.Button { //nolint:exhaustive // only handling scroll
-		case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
+		switch msg.Mouse().Button { //nolint:exhaustive // only handling scroll
+		case tea.MouseWheelUp, tea.MouseWheelDown:
 			// Debounce: ignore scroll events within 100ms of the last one
 			now := time.Now()
 			if now.Sub(m.LastVolumeScrollTime) < 100*time.Millisecond {
@@ -180,7 +187,7 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			m.LastVolumeScrollTime = now
 
 			delta := 0.10
-			if msg.Button == tea.MouseButtonWheelDown {
+			if msg.Mouse().Button == tea.MouseWheelDown {
 				delta = -0.10
 			}
 			m.Core.Playback().AdjustVolume(delta)
@@ -208,10 +215,11 @@ func (m Model) isMouseOnPlayerBar(msg tea.MouseMsg) bool {
 	if playerBarRow == 0 {
 		return false // Player is stopped, no player bar
 	}
-	// PlayerBarRow is 1-based, msg.Y is 0-based
+	// PlayerBarRow is 1-based, the mouse Y is 0-based
 	playerBarStartY := playerBarRow - 1
 	playerBarHeight := m.playerBarHeight()
-	return msg.Y >= playerBarStartY && msg.Y < playerBarStartY+playerBarHeight
+	y := msg.Mouse().Y
+	return y >= playerBarStartY && y < playerBarStartY+playerBarHeight
 }
 
 func (m Model) handleNavigatorMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
@@ -221,7 +229,7 @@ func (m Model) handleNavigatorMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 
 	// Handle middle click for Miller columns: navigate into container OR play track
-	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonMiddle {
+	if click, ok := msg.(tea.MouseClickMsg); ok && click.Button == tea.MouseMiddle {
 		return m.handleNavigatorMiddleClick(msg)
 	}
 
@@ -269,14 +277,14 @@ func (m Model) handleWindowSize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 // blank screen, then the loading screen): a quit key quits, whatever is open
 // underneath; any other key is dropped. The components it would reach may not
 // be built yet, and the user cannot see what it would do (issue #276).
-func (m Model) handleStartupKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleStartupKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if r := m.handleQuitKeys(msg.String()); r.Handled {
 		return m, r.Cmd
 	}
 	return m, nil
 }
 
-func (m Model) handleKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleKeyMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// Handle popups first - they intercept all keys when active
 	if handled, cmd := m.Popups.HandleKey(msg); handled {
 		return m, cmd
@@ -290,9 +298,9 @@ func (m Model) handleKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	key := msg.String()
 
-	// Secret demo mode: alt+ctrl+d (Ctrl+Alt+D) forces library view with album mode,
+	// Secret demo mode: Ctrl+Alt+D forces library view with album mode,
 	// loaded and on the album selected in the library, as V opens it
-	if key == "alt+ctrl+d" {
+	if key == "ctrl+alt+d" {
 		m.openAlbumView(m.getCurrentLibraryAlbum())
 		return m, nil
 	}
@@ -319,7 +327,19 @@ func (m Model) handleKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m.handleGlobalKeys(key, msg)
 }
 
-func (m Model) handleGlobalKeys(key string, msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+// handlePaste hands a paste to what has a text field: the active popup, then
+// the search. Elsewhere a paste types nothing.
+func (m Model) handlePaste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
+	if handled, cmd := m.Popups.HandlePaste(msg); handled {
+		return m, cmd
+	}
+	if m.Input.IsSearchActive() {
+		return m, m.Input.UpdateSearch(msg)
+	}
+	return m, nil
+}
+
+func (m Model) handleGlobalKeys(key string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	handled, cmd := handler.Chain(
 		func() handler.Result { return m.handleQuitKeys(key) },
 		func() handler.Result { return m.handleViewKeys(key) },

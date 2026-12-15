@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 )
@@ -12,7 +12,7 @@ import (
 // ctrlAltD is the message Bubble Tea delivers for Ctrl+Alt+D, the key of the
 // secret demo binding. The test builds the message, never a key name: a name
 // no terminal produces would match nothing (issue #213).
-var ctrlAltD = tea.KeyMsg{Type: tea.KeyCtrlD, Alt: true}
+var ctrlAltD = tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl | tea.ModAlt}
 
 // newDemoKeyModel returns a model in the given view, with the queue visible
 // and focused, on a started model over an empty library.
@@ -62,9 +62,9 @@ func TestDemoKey_SwitchesLibraryBrowserToAlbumView(t *testing.T) {
 }
 
 func TestDemoKey_OtherKeysDoNotTriggerIt(t *testing.T) {
-	for name, msg := range map[string]tea.KeyMsg{
-		"ctrl+d": {Type: tea.KeyCtrlD},
-		"alt+d":  {Type: tea.KeyRunes, Runes: []rune{'d'}, Alt: true},
+	for name, msg := range map[string]tea.KeyPressMsg{
+		"ctrl+d": {Code: 'd', Mod: tea.ModCtrl},
+		"alt+d":  {Code: 'd', Mod: tea.ModAlt},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newDemoKeyModel(t, navctl.ViewFileBrowser)

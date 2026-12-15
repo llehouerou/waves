@@ -4,13 +4,14 @@ package app
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/player"
 	"github.com/llehouerou/waves/internal/ui/queuepanel"
+	"github.com/llehouerou/waves/internal/ui/testutil"
 )
 
 // Key constants for tests.
@@ -194,7 +195,7 @@ func TestIntegration_SpaceKey(t *testing.T) {
 		mock.SetState(player.Playing)
 
 		// Press space - should immediately toggle play/pause
-		m, _ = updateModel(t, m, keyMsg(" "))
+		m, _ = updateModel(t, m, keyMsg("space"))
 
 		// Should trigger pause immediately
 		if mock.State() != player.Paused {
@@ -208,7 +209,7 @@ func TestIntegration_SpaceKey(t *testing.T) {
 		mock.SetState(player.Paused)
 
 		// Press space
-		m, _ = updateModel(t, m, keyMsg(" "))
+		m, _ = updateModel(t, m, keyMsg("space"))
 
 		// Should resume
 		if mock.State() != player.Playing {
@@ -332,7 +333,7 @@ func TestIntegration_QuitBehavior(t *testing.T) {
 		mock := testPlayer(m.Core)
 		mock.SetState(player.Playing)
 
-		_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+		_, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 
 		if cmd == nil {
 			t.Fatal("expected quit command")
@@ -346,30 +347,9 @@ func TestIntegration_QuitBehavior(t *testing.T) {
 	})
 }
 
-// keyMsg creates a tea.KeyMsg for testing.
+// keyMsg is the press of key, named as testutil.Key names it.
 func keyMsg(key string) tea.Msg {
-	if len(key) == 1 {
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
-	}
-	// Handle special keys
-	switch key {
-	case "tab":
-		return tea.KeyMsg{Type: tea.KeyTab}
-	case keyEnter:
-		return tea.KeyMsg{Type: tea.KeyEnter}
-	case keyEscape:
-		return tea.KeyMsg{Type: tea.KeyEscape}
-	case "home":
-		return tea.KeyMsg{Type: tea.KeyHome}
-	case "end":
-		return tea.KeyMsg{Type: tea.KeyEnd}
-	case "pgdown":
-		return tea.KeyMsg{Type: tea.KeyPgDown}
-	case "pgup":
-		return tea.KeyMsg{Type: tea.KeyPgUp}
-	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
-	}
+	return testutil.Key(key)
 }
 
 // --- Escape Tests ---

@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
 
@@ -58,25 +56,25 @@ func TestRetag_TagPreviewScrollsItsTagsInAShortTerminal(t *testing.T) {
 	if got := tagsShown(h); !strings.HasPrefix(got, "(2-") {
 		t.Errorf("j: %q, want from tag 2", got)
 	}
-	h.SendSpecialKey(tea.KeyUp)
+	h.SendKey("up")
 	if got := tagsShown(h); got != r {
 		t.Errorf("up: %q, want %q", got, r)
 	}
-	h.SendSpecialKey(tea.KeyCtrlD)
+	h.SendKey("ctrl+d")
 	if got := tagsShown(h); got == r {
 		t.Error("ctrl+d did not scroll")
 	}
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 	h.SendKey("G")
 	if !showsTag(h, "MB Group ID") || !strings.HasSuffix(tagsShown(h), "-19 of 19)") {
 		t.Errorf("G: %q, want the last tag", tagsShown(h))
 	}
 	assertView(t, h, "[Enter] Retag")
-	h.SendSpecialKey(tea.KeyHome)
+	h.SendKey("home")
 	if !showsTag(h, "Artist") {
 		t.Error("home: the first tag is not shown")
 	}
-	h.SendSpecialKey(tea.KeyEnd)
+	h.SendKey("end")
 	h.SendKey("g")
 	if !showsTag(h, "Artist") {
 		t.Error("g: the first tag is not shown")
@@ -134,8 +132,8 @@ func TestRetag_ScrollKeysDoNothingInTheLists(t *testing.T) {
 	}
 	h.SendKey("k")
 	view := h.View()
-	for _, key := range []tea.KeyType{tea.KeyCtrlD, tea.KeyCtrlU, tea.KeyHome, tea.KeyEnd} {
-		h.SendSpecialKey(key)
+	for _, key := range []string{"ctrl+d", "ctrl+u", "home", "end"} {
+		h.SendKey(key)
 	}
 	h.SendKey("g")
 	h.SendKey("G")

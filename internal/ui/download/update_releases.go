@@ -5,10 +5,11 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/fit"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
 	"github.com/llehouerou/waves/internal/ui/popup"
@@ -113,7 +114,7 @@ func (m *Model) FromReleases() bool {
 }
 
 // handleReleasesPhaseKey handles keyboard input in the releases list.
-func (m *Model) handleReleasesPhaseKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleReleasesPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	key := msg.String()
 	if m.relSearching {
 		m.editReleasesQuery(msg)
@@ -159,24 +160,26 @@ func (m *Model) moveReleasesCursor(key string) {
 
 // editReleasesQuery types into the incremental search. Enter keeps the query
 // and leaves typing mode, esc drops it (esc is intercepted upstream).
-func (m *Model) editReleasesQuery(msg tea.KeyMsg) {
+func (m *Model) editReleasesQuery(msg tea.KeyPressMsg) {
 	switch msg.String() {
 	case keyEnter:
 		m.relSearching = false
-		return
 	case keyBackspace:
 		if q := []rune(m.relQuery); len(q) > 0 {
 			m.relQuery = string(q[:len(q)-1])
 		}
-	case " ":
-		// Bubble Tea reports space as KeySpace, not as a rune.
-		m.relQuery += " "
+		m.resetReleaseCursors()
 	default:
-		if msg.Type != tea.KeyRunes {
-			return
-		}
-		m.relQuery += string(msg.Runes)
+		m.typeReleasesQuery(msg.Text)
 	}
+}
+
+// typeReleasesQuery adds what a key press or a paste types to the query.
+func (m *Model) typeReleasesQuery(s string) {
+	if s = ui.Printable(s); s == "" {
+		return
+	}
+	m.relQuery += s
 	m.resetReleaseCursors()
 }
 

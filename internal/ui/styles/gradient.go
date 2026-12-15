@@ -4,22 +4,21 @@ import (
 	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/lucasb-eyer/go-colorful"
 	"github.com/rivo/uniseg"
 )
 
 // ApplyGradient renders text with a horizontal color gradient.
-func ApplyGradient(text string, from, to lipgloss.Color) string {
+func ApplyGradient(text string, from, to color.Color) string {
 	return applyGradient(text, false, from, to)
 }
 
 // ApplyBoldGradient renders bold text with a horizontal color gradient.
-func ApplyBoldGradient(text string, from, to lipgloss.Color) string {
+func ApplyBoldGradient(text string, from, to color.Color) string {
 	return applyGradient(text, true, from, to)
 }
 
-func applyGradient(text string, bold bool, from, to lipgloss.Color) string {
+func applyGradient(text string, bold bool, from, to color.Color) string {
 	if text == "" {
 		return ""
 	}
@@ -50,7 +49,7 @@ func applyGradient(text string, bold bool, from, to lipgloss.Color) string {
 
 	var b strings.Builder
 	for i, cluster := range clusters {
-		style := base.Foreground(lipgloss.Color(colorToHex(colors[i])))
+		style := base.Foreground(colors[i])
 		if bold {
 			style = style.Bold(true)
 		}
@@ -62,46 +61,19 @@ func applyGradient(text string, bold bool, from, to lipgloss.Color) string {
 
 // blendColors returns a slice of colors blended between from and to.
 // Blending is done in HCL color space for perceptually uniform transitions.
-func blendColors(size int, from, to lipgloss.Color) []color.Color {
+func blendColors(size int, from, to color.Color) []color.Color {
 	if size < 2 {
 		return []color.Color{from}
 	}
 
-	c1, _ := colorful.MakeColor(lipglossToColor(from))
-	c2, _ := colorful.MakeColor(lipglossToColor(to))
+	c1, _ := colorful.MakeColor(from)
+	c2, _ := colorful.MakeColor(to)
 
 	colors := make([]color.Color, size)
 	for i := range size {
 		t := float64(i) / float64(size-1)
-		colors[i] = c1.BlendHcl(c2, t)
+		colors[i] = c1.BlendHcl(c2, t).Clamped()
 	}
 
 	return colors
-}
-
-// lipglossToColor converts a lipgloss.Color to a color.Color.
-func lipglossToColor(c lipgloss.Color) color.Color {
-	hex := string(c)
-	if len(hex) == 7 && hex[0] == '#' {
-		col, err := colorful.Hex(hex)
-		if err == nil {
-			return col
-		}
-	}
-	// Fallback for ANSI colors - return a neutral gray
-	return color.RGBA{R: 128, G: 128, B: 128, A: 255}
-}
-
-// colorToHex converts a color.Color to a hex string.
-func colorToHex(c color.Color) string {
-	cf, ok := c.(colorful.Color)
-	if ok {
-		return cf.Hex()
-	}
-	r, g, b, _ := c.RGBA()
-	return colorful.Color{
-		R: float64(r) / 65535.0,
-		G: float64(g) / 65535.0,
-		B: float64(b) / 65535.0,
-	}.Hex()
 }

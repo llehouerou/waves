@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/albumpreset"
 	"github.com/llehouerou/waves/internal/app/navctl"
@@ -157,7 +157,7 @@ func playlistOfTrust(t *testing.T, m Model, favorites, enter bool) (opened Model
 	}
 	m.refreshPlaylistNavigator()
 
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF3})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF3})
 	if !favorites {
 		m, _ = updateModel(t, m, keyMsg("j")) // P, after Favorites
 	}
@@ -170,7 +170,7 @@ func playlistOfTrust(t *testing.T, m Model, favorites, enter bool) (opened Model
 	if got := playlistNavView(m); !strings.Contains(got, "01. low - canada") {
 		t.Fatalf("the Playlists view does not show the track before the retag:\n%s", got)
 	}
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF1})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF1})
 	return m, id
 }
 
@@ -272,7 +272,7 @@ func TestRetag_ThePlaylistsFollow(t *testing.T) {
 				t.Errorf("error popup = %q, want none", msg)
 			}
 
-			m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF3})
+			m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF3})
 			got := playlistNavView(m)
 			if !strings.Contains(got, "01. Low - Canada") || strings.Contains(got, "low - canada") {
 				t.Errorf("the Playlists view shows, after the retag:\n%s\nwant 01. Low - Canada", got)

@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -141,11 +139,11 @@ func TestImport_TagPreviewScrollsItsTagsInAShortPopup(t *testing.T) {
 	if f, _, _, _ := shown(t, h); f != 1 {
 		t.Errorf("k: from tag %d, want 1", f)
 	}
-	h.SendSpecialKey(tea.KeyCtrlD)
+	h.SendKey("ctrl+d")
 	if f, _, _, _ := shown(t, h); f <= 1 {
 		t.Errorf("ctrl+d: from tag %d, want further", f)
 	}
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 	if f, _, _, _ := shown(t, h); f != 1 {
 		t.Errorf("ctrl+u: from tag %d, want 1", f)
 	}

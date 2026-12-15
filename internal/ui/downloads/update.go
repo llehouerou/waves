@@ -1,7 +1,7 @@
 package downloads
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/list"
@@ -29,7 +29,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	}
 
 	// Handle view keys (only if focused), resolved against the downloads context
-	if key, ok := msg.(tea.KeyMsg); ok && m.IsFocused() {
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.IsFocused() {
 		switch keys.Resolve(key.String()) { //nolint:exhaustive // Only handling downloads actions
 		case keymap.ActionImportDownload:
 			// Open import popup for completed/verified downloads

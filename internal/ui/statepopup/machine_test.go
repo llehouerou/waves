@@ -3,7 +3,7 @@ package statepopup
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // mockPhase is a simple phase implementation for testing.
@@ -118,7 +118,7 @@ func TestMachine_Update_PhaseTransition(t *testing.T) {
 
 	m := NewMachine(phase1)
 
-	closed, _ := m.Update(tea.KeyMsg{})
+	closed, _ := m.Update(tea.KeyPressMsg{})
 
 	if closed {
 		t.Error("Update should not close")
@@ -135,7 +135,7 @@ func TestMachine_Update_Close(t *testing.T) {
 	phase := &mockPhase{name: "phase", closeOnUpdate: true}
 	m := NewMachine(phase)
 
-	closed, _ := m.Update(tea.KeyMsg{})
+	closed, _ := m.Update(tea.KeyPressMsg{})
 
 	if !closed {
 		t.Error("Update should signal close when phase returns nil")

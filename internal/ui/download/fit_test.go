@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/popup"
@@ -375,10 +375,10 @@ func TestDownload_AWideStepIndicatorKeepsTheHelpLine(t *testing.T) {
 
 // No view panics at any size, and each keeps its help line.
 func TestDownload_EveryViewKeepsItsHelpLineAtAnyHeight(t *testing.T) {
-	keys := []tea.KeyMsg{
-		{Type: tea.KeyRunes, Runes: []rune("j")}, {Type: tea.KeyRunes, Runes: []rune("k")},
-		{Type: tea.KeyRunes, Runes: []rune("g")}, {Type: tea.KeyRunes, Runes: []rune("G")},
-		{Type: tea.KeyCtrlD}, {Type: tea.KeyCtrlU},
+	names := []string{"j", "k", "g", "G", "ctrl+d", "ctrl+u"}
+	keys := make([]tea.KeyPressMsg, 0, len(names))
+	for _, key := range names {
+		keys = append(keys, testutil.Key(key))
 	}
 	for _, width := range []int{64, 100} {
 		for height := 1; height <= 40; height++ {

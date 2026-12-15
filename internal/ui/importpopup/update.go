@@ -3,7 +3,7 @@ package importpopup
 import (
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/fit"
@@ -24,7 +24,7 @@ func (m *Model) Init() tea.Cmd {
 // Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (uipopup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	case PreparedMsg:
 		// The plan asked by Init, once: the one of a popup closed since is
@@ -53,7 +53,7 @@ func (m *Model) Update(msg tea.Msg) (uipopup.Popup, tea.Cmd) {
 }
 
 // handleKey handles key presses based on current state.
-func (m *Model) handleKey(msg tea.KeyMsg) (uipopup.Popup, tea.Cmd) {
+func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
 	key := msg.String()
 
 	switch key {

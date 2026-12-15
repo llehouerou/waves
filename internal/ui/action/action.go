@@ -1,7 +1,7 @@
 // Package action defines the interface for UI component actions.
 package action
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // Action represents an action from a UI component.
 // The ActionType method returns a string identifier for logging/debugging.

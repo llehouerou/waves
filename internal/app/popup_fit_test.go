@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
@@ -67,7 +67,7 @@ func importOnScreen(t *testing.T, m Model, width, height, files int) Model {
 }
 
 func screen(m Model) string {
-	return testutil.StripANSI(m.View())
+	return testutil.StripANSI(m.View().Content)
 }
 
 // keys sends each key to m.
@@ -77,9 +77,9 @@ func keys(t *testing.T, m Model, keys ...string) Model {
 		var msg tea.Msg
 		switch key {
 		case "ctrl+d":
-			msg = tea.KeyMsg{Type: tea.KeyCtrlD}
+			msg = tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}
 		case "ctrl+u":
-			msg = tea.KeyMsg{Type: tea.KeyCtrlU}
+			msg = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
 		default:
 			msg = keyMsg(key)
 		}

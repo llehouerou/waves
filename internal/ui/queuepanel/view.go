@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/icons"
@@ -35,7 +35,7 @@ func (m Model) View() string {
 	content := header + "\n" + separator + "\n" + trackList
 
 	return styles.PanelStyle(m.IsFocused()).
-		Width(innerWidth).
+		Width(innerWidth + 2). // the border is part of the width
 		Render(content)
 }
 

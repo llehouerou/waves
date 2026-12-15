@@ -2,7 +2,7 @@
 package app
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
@@ -49,7 +49,8 @@ type PopupController interface {
 	ErrorMsg() string
 
 	// Key handling
-	HandleKey(msg tea.KeyMsg) (handled bool, cmd tea.Cmd)
+	HandleKey(msg tea.KeyPressMsg) (handled bool, cmd tea.Cmd)
+	HandlePaste(msg tea.PasteMsg) (handled bool, cmd tea.Cmd)
 
 	// Rendering
 	RenderOverlay(base string) string

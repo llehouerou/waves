@@ -2,7 +2,7 @@
 package download
 
 import (
-	"github.com/charmbracelet/bubbles/textinput"
+	"charm.land/bubbles/v2/textinput"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui"
@@ -127,12 +127,14 @@ func New(dls Downloads, mb mbworkflow.Client, filters FilterConfig, lib Library)
 	ti.Placeholder = "Search artist..."
 	ti.Focus()
 	ti.CharLimit = 256
-	ti.Width = 50
+	ti.SetWidth(50)
 	t := styles.T()
-	ti.TextStyle = t.S().Base
-	ti.PlaceholderStyle = t.S().Subtle
-	ti.PromptStyle = t.S().Base
-	ti.Cursor.Style = t.S().Base
+	tiStyles := ti.Styles()
+	tiStyles.Focused.Text = t.S().Base
+	tiStyles.Focused.Placeholder = t.S().Subtle
+	tiStyles.Focused.Prompt = t.S().Base
+	tiStyles.Cursor.Color = t.FgBase
+	ti.SetStyles(tiStyles)
 
 	// Determine format filter
 	formatFilter := core.FormatBoth
@@ -182,7 +184,7 @@ func New(dls Downloads, mb mbworkflow.Client, filters FilterConfig, lib Library)
 // SetSize sets the dimensions of the download view.
 func (m *Model) SetSize(width, height int) {
 	m.Base.SetSize(width, height)
-	m.searchInput.Width = max(width-4, 0) // Leave some margin
+	m.searchInput.SetWidth(max(width-4, 0)) // Leave some margin
 }
 
 // SetFocused sets whether the download view is focused.

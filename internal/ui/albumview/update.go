@@ -1,7 +1,7 @@
 package albumview
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/navigator"
@@ -21,7 +21,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	case tea.MouseMsg:
 		return m.handleMouse(msg)
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	}
 
@@ -29,7 +29,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 }
 
 // handleKey processes keyboard input.
-func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	oldCursor := m.cursor.Pos()
 
 	switch msg.String() {
@@ -76,14 +76,14 @@ func (m Model) navigationChangedCmd() tea.Cmd {
 func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	oldCursor := m.cursor.Pos()
 
-	switch msg.Button { //nolint:exhaustive // Only handling specific mouse events
-	case tea.MouseButtonWheelUp:
+	switch msg.Mouse().Button { //nolint:exhaustive // Only handling specific mouse events
+	case tea.MouseWheelUp:
 		m.moveCursor(-1)
-	case tea.MouseButtonWheelDown:
+	case tea.MouseWheelDown:
 		m.moveCursor(1)
-	case tea.MouseButtonMiddle:
+	case tea.MouseMiddle:
 		// Middle click: queue and play selected album (same as Enter)
-		if msg.Action == tea.MouseActionPress {
+		if _, press := msg.(tea.MouseClickMsg); press {
 			if album := m.SelectedAlbum(); album != nil {
 				return m, m.queueAlbumCmd(album, true)
 			}

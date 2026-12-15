@@ -105,7 +105,7 @@ func libraryTitles(t *testing.T, m Model) []string {
 // that shows it, in the order of the lines.
 func shownNames(m Model, names ...string) []string {
 	var shown []string
-	for line := range strings.SplitSeq(testutil.StripANSI(m.View()), "\n") {
+	for line := range strings.SplitSeq(testutil.StripANSI(m.View().Content), "\n") {
 		for _, name := range names {
 			if strings.Contains(line, name) {
 				shown = append(shown, name)
@@ -222,7 +222,7 @@ func TestLibraryBrowserDelete_TheLastTrackOfAnAlbumTakesTheAlbumAway(t *testing.
 	if !m.Navigation.IsAlbumViewActive() {
 		t.Fatal("V does not open the album view")
 	}
-	view := testutil.StripANSI(m.View())
+	view := testutil.StripANSI(m.View().Content)
 	if strings.Contains(view, "Gone") || !strings.Contains(view, "Kept") {
 		t.Errorf("the album view lists Gone or not Kept after the removal:\n%s", view)
 	}

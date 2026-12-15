@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/llehouerou/waves/internal/ui/testutil"
@@ -21,7 +21,7 @@ func errorPopupBox(t *testing.T, message string, width, height int) []string {
 	m := newSeededTestModel(t)
 	m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: width, Height: height})
 	m.Popups.ShowError(message)
-	view := strings.Split(testutil.StripANSI(m.View()), "\n")
+	view := strings.Split(testutil.StripANSI(m.View().Content), "\n")
 
 	// The title row locates the box: its top border is the row above it, from
 	// the last corner left of the title to the first corner right of it.

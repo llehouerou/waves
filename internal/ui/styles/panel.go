@@ -1,6 +1,6 @@
 package styles
 
-import "github.com/charmbracelet/lipgloss"
+import "charm.land/lipgloss/v2"
 
 // PanelStyle returns the appropriate panel style based on focus state.
 func PanelStyle(focused bool) lipgloss.Style {

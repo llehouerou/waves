@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
@@ -103,8 +103,7 @@ type Model struct {
 	initConfig      *initConfig // Stored config for deferred initialization
 
 	// Album art rendering
-	AlbumArt                *albumart.Renderer
-	albumArtPendingTransmit string // Transmission command to include in next View()
+	AlbumArt *albumart.Renderer
 }
 
 // initConfig holds configuration for deferred initialization.
@@ -119,6 +118,7 @@ func (m Model) Init() tea.Cmd {
 			m.startInitialization(),
 			ShowLoadingAfterDelayCmd(), // Show loading screen after 400ms if init not done
 			WatchStderr(),              // Watch for stderr output from C libraries
+			m.requestImageSupport(),
 		)
 	}
 	return tea.Batch(m.WatchServiceEvents(), WatchStderr())
@@ -179,15 +179,19 @@ func New(cfg *config.Config) (Model, error) {
 	}, nil
 }
 
-// newAlbumArt creates the album art renderer. Detection always yields a
-// renderer (unicode blocks when the terminal has no graphics protocol), except
-// when the user disables art with WAVES_IMAGE_PROTOCOL=none.
+// newAlbumArt creates the album art renderer, except when the user disables
+// art with WAVES_IMAGE_PROTOCOL=none.
 func newAlbumArt() *albumart.Renderer {
-	protocol := albumart.Detect()
-	if protocol == nil {
+	if albumart.Disabled() {
 		return nil
 	}
-	return albumart.New(protocol)
+	return albumart.New()
+}
+
+// ProgramOptions are the options of the program that runs the model: the image
+// protocol WAVES_IMAGE_PROTOCOL forces, if any.
+func ProgramOptions() []tea.ProgramOption {
+	return []tea.ProgramOption{tea.WithImageProtocol(albumart.Protocol())}
 }
 
 // startInitialization returns a command that performs async initialization.

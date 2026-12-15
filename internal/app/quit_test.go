@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/core"
@@ -77,14 +77,14 @@ func coreClosed(c *core.Core) bool {
 // The quit key answers at once: the core finishes its background work while
 // the screen says so, and the program ends once the core is closed.
 func TestQuit_SaysItFinishesTheBackgroundWorkAndEndsOnceTheCoreClosed(t *testing.T) {
-	for _, key := range []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("q")}, {Type: tea.KeyCtrlC}} {
+	for _, key := range []tea.KeyPressMsg{{Code: 'q', Text: "q"}, {Code: 'c', Mod: tea.ModCtrl}} {
 		t.Run(key.String(), func(t *testing.T) {
 			m, dest := newExportTestModel(t, false)
 			held := holdFirstTrack(t, m)
 			m = press(t, m, "e")
 			m = press(t, m, keyEnter)
 			w := feedTrack(t, held)
-			before := testutil.StripANSI(m.View())
+			before := testutil.StripANSI(m.View().Content)
 
 			type updated struct {
 				m   tea.Model
@@ -114,7 +114,7 @@ func TestQuit_SaysItFinishesTheBackgroundWorkAndEndsOnceTheCoreClosed(t *testing
 				t.Fatal("the core is closed before the command runs")
 			}
 
-			view := testutil.StripANSI(closing.View())
+			view := testutil.StripANSI(closing.View().Content)
 			if !testutil.ContainsLine(view, "Finishing the background work before quitting") {
 				t.Errorf("no line says waves finishes its background work:\n%s", view)
 			}
@@ -132,8 +132,8 @@ func TestQuit_SaysItFinishesTheBackgroundWorkAndEndsOnceTheCoreClosed(t *testing
 			for _, msg := range []tea.Msg{
 				key,
 				keyMsg("j"),
-				keyMsg(" "),
-				tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown},
+				keyMsg("space"),
+				tea.MouseWheelMsg{Button: tea.MouseWheelDown},
 				TickMsg{Gen: closing.tickGen},
 				ServiceExportMsg{Event: core.ExportProgressed{Target: "Backup", Total: 3}},
 			} {
@@ -190,7 +190,7 @@ func TestQuit_DuringStartupSaysItFinishesTheBackgroundWork(t *testing.T) {
 	if quit == nil {
 		t.Fatal("the quit key returns no command")
 	}
-	if view := testutil.StripANSI(closing.View()); !testutil.ContainsLine(view, "Finishing the background work before quitting") {
+	if view := testutil.StripANSI(closing.View().Content); !testutil.ContainsLine(view, "Finishing the background work before quitting") {
 		t.Errorf("no line says waves finishes its background work:\n%s", view)
 	}
 	if _, ok := quit().(tea.QuitMsg); !ok {

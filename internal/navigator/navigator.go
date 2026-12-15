@@ -1,7 +1,7 @@
 package navigator
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/cursor"
@@ -158,7 +158,7 @@ func (m Model[T]) Update(msg tea.Msg) (Model[T], tea.Cmd) {
 	case tea.MouseMsg:
 		navChanged, err = m.handleMouse(msg)
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		navChanged, err = m.handleKey(msg.String())
 	}
 
@@ -174,8 +174,10 @@ func (m Model[T]) Update(msg tea.Msg) (Model[T], tea.Cmd) {
 // handleMouse handles mouse input for navigation. It returns true if the
 // navigation state changed, and the error of a move it refused.
 func (m *Model[T]) handleMouse(msg tea.MouseMsg) (bool, error) {
+	mouse := msg.Mouse()
+
 	// Handle wheel scroll
-	if msg.Button == tea.MouseButtonWheelUp {
+	if mouse.Button == tea.MouseWheelUp {
 		if m.cursor.Pos() > 0 {
 			m.cursor.Move(-1, len(m.currentItems), m.listHeight())
 			m.updatePreview()
@@ -184,7 +186,7 @@ func (m *Model[T]) handleMouse(msg tea.MouseMsg) (bool, error) {
 		return false, nil
 	}
 
-	if msg.Button == tea.MouseButtonWheelDown {
+	if mouse.Button == tea.MouseWheelDown {
 		if m.cursor.Pos() < len(m.currentItems)-1 {
 			m.cursor.Move(1, len(m.currentItems), m.listHeight())
 			m.updatePreview()
@@ -194,16 +196,16 @@ func (m *Model[T]) handleMouse(msg tea.MouseMsg) (bool, error) {
 	}
 
 	// Handle clicks (only on press)
-	if msg.Action != tea.MouseActionPress {
+	if _, press := msg.(tea.MouseClickMsg); !press {
 		return false, nil
 	}
 
-	if msg.Button == tea.MouseButtonMiddle {
+	if mouse.Button == tea.MouseMiddle {
 		// Middle click: navigate into container (tracks handled by app)
 		return m.enterSelected()
 	}
 
-	if msg.Button == tea.MouseButtonRight {
+	if mouse.Button == tea.MouseRight {
 		// Right click: navigate to parent
 		return m.goToParent()
 	}

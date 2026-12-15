@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
@@ -64,7 +64,7 @@ func TestUpdate_ServiceVolumeChangedMsg_RedrawsThePlayerBarAndKeepsWatching(t *t
 
 	m, cmd := updateModel(t, m, ServiceVolumeChangedMsg{})
 
-	if view := testutil.StripANSI(m.View()); !strings.Contains(view, "40%") {
+	if view := testutil.StripANSI(m.View().Content); !strings.Contains(view, "40%") {
 		t.Errorf("the player bar does not show a volume of 40%%:\n%s", view)
 	}
 	if cmd == nil {

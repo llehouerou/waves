@@ -5,11 +5,10 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/cursor"
@@ -108,7 +107,13 @@ func (m *Model) Init() tea.Cmd {
 
 // Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
-	if msg, ok := msg.(tea.KeyMsg); ok {
+	switch msg := msg.(type) {
+	case tea.PasteMsg:
+		if m.mode == modeAdd {
+			m.inputText += ui.Printable(msg.Content)
+		}
+
+	case tea.KeyPressMsg:
 		m.errorMessage = ""
 
 		switch m.mode {
@@ -124,7 +129,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) updateList(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) updateList(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case keyEsc:
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
@@ -149,7 +154,7 @@ func (m *Model) updateList(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) updateAdd(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) updateAdd(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case keyEsc:
 		m.mode = modeList
@@ -192,19 +197,13 @@ func (m *Model) updateAdd(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 		}
 
 	default:
-		// Append all non-control runes. Iterating over Runes (rather than
-		// requiring exactly one) also handles multi-rune paste events.
-		for _, r := range msg.Runes {
-			if !unicode.IsControl(r) {
-				m.inputText += string(r)
-			}
-		}
+		m.inputText += ui.Printable(msg.Text)
 	}
 
 	return m, nil
 }
 
-func (m *Model) updateConfirm(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) updateConfirm(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "y", "Y":
 		path := m.SelectedPath()

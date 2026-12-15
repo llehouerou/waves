@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -84,9 +82,9 @@ func assertListed(t *testing.T, h *testutil.PopupHarness, first, last, total int
 	}
 }
 
-func sendTimes(h *testutil.PopupHarness, n int, key tea.KeyType) {
+func sendTimes(h *testutil.PopupHarness, n int, key string) {
 	for range n {
-		h.SendSpecialKey(key)
+		h.SendKey(key)
 	}
 }
 
@@ -114,19 +112,19 @@ func TestImport_PathPreviewScrollsByHalfPagesAndStopsAtTheEnds(t *testing.T) {
 			h, _ := pathPreview(t, longPlan(l.files), sampleLibrarySources(), l.width, 40)
 			assertListed(t, h, l.top.first, l.top.last, l.files)
 
-			h.SendSpecialKey(tea.KeyCtrlD)
+			h.SendKey("ctrl+d")
 			assertListed(t, h, l.halfDown.first, l.halfDown.last, l.files)
 
-			sendTimes(h, l.files, tea.KeyCtrlD)
+			sendTimes(h, l.files, "ctrl+d")
 			assertListed(t, h, l.end.first, l.end.last, l.files)
 			if err := h.AssertViewContains("(no MusicBrainz track: not imported)"); err != "" {
 				t.Error(err)
 			}
 
-			h.SendSpecialKey(tea.KeyCtrlU)
+			h.SendKey("ctrl+u")
 			assertListed(t, h, l.halfUp.first, l.halfUp.last, l.files)
 
-			sendTimes(h, l.files, tea.KeyCtrlU)
+			sendTimes(h, l.files, "ctrl+u")
 			assertListed(t, h, l.top.first, l.top.last, l.files)
 		})
 	}
@@ -144,8 +142,8 @@ func TestImport_PathPreviewJumpsToTheLastPageAndBack(t *testing.T) {
 		},
 		{
 			"end and home",
-			func(h *testutil.PopupHarness) { h.SendSpecialKey(tea.KeyEnd) },
-			func(h *testutil.PopupHarness) { h.SendSpecialKey(tea.KeyHome) },
+			func(h *testutil.PopupHarness) { h.SendKey("end") },
+			func(h *testutil.PopupHarness) { h.SendKey("home") },
 		},
 	}
 	for _, l := range layouts {
@@ -172,12 +170,12 @@ func TestImport_PathPreviewJumpsToTheLastPageAndBack(t *testing.T) {
 // list where it is.
 func TestImport_PathPreviewSelectsTheSourceWithoutScrolling(t *testing.T) {
 	h, m := pathPreview(t, longPlan(30), sampleLibrarySources(), 80, 40)
-	h.SendSpecialKey(tea.KeyCtrlD)
+	h.SendKey("ctrl+d")
 	assertListed(t, h, 4, 9, 30)
 
 	h.SendKey("j")
-	h.SendSpecialKey(tea.KeyDown) // wraps around
-	h.SendSpecialKey(tea.KeyDown)
+	h.SendKey("down") // wraps around
+	h.SendKey("down")
 	if m.selectedSource != 1 {
 		t.Errorf("selected source %d, want 1", m.selectedSource)
 	}
@@ -185,7 +183,7 @@ func TestImport_PathPreviewSelectsTheSourceWithoutScrolling(t *testing.T) {
 	assertListed(t, h, 4, 9, 30)
 
 	h.SendKey("k")
-	h.SendSpecialKey(tea.KeyUp)
+	h.SendKey("up")
 	assertView(t, h, "> /music/library2")
 	assertListed(t, h, 4, 9, 30)
 }
@@ -206,21 +204,21 @@ func TestImport_PathPreviewWithOneOrNoSourceScrollsByOneFile(t *testing.T) {
 			assertListed(t, h, 1, c.page, 30)
 
 			h.SendKey("k") // already at the top
-			h.SendSpecialKey(tea.KeyUp)
+			h.SendKey("up")
 			assertListed(t, h, 1, c.page, 30)
 
 			h.SendKey("j")
 			assertListed(t, h, 2, c.page+1, 30)
-			h.SendSpecialKey(tea.KeyDown)
+			h.SendKey("down")
 			assertListed(t, h, 3, c.page+2, 30)
 			h.SendKey("k")
 			assertListed(t, h, 2, c.page+1, 30)
-			h.SendSpecialKey(tea.KeyUp)
+			h.SendKey("up")
 			assertListed(t, h, 1, c.page, 30)
 
 			h.SendKey("G")
 			h.SendKey("j") // already at the end
-			h.SendSpecialKey(tea.KeyDown)
+			h.SendKey("down")
 			assertListed(t, h, 31-c.page, 30, 30)
 		})
 	}
@@ -235,7 +233,7 @@ func TestImport_PathPreviewScrolledToTheEndShowsAFullPageOnceTaller(t *testing.T
 	h.SetSize(80, 40)
 	assertListed(t, h, 25, 30, 30)
 
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 	assertListed(t, h, 22, 27, 30)
 }
 
@@ -281,8 +279,8 @@ func TestImport_PathPreviewScrollKeysFitANarrowPopup(t *testing.T) {
 func TestImport_PathPreviewThatFitsDoesNotScroll(t *testing.T) {
 	for _, sources := range [][]string{sampleLibrarySources(), {"/music/only"}} {
 		h, _ := pathPreview(t, samplePlan(), sources, 100, 40)
-		for _, key := range []tea.KeyType{tea.KeyCtrlD, tea.KeyEnd, tea.KeyDown} {
-			h.SendSpecialKey(key)
+		for _, key := range []string{"ctrl+d", "end", "down"} {
+			h.SendKey(key)
 		}
 		h.SendKey("G")
 		h.SendKey("j")
@@ -299,11 +297,8 @@ func TestImport_PathPreviewThatFitsDoesNotScroll(t *testing.T) {
 
 // sendScrollKeys sends every key that scrolls a list of the popup.
 func sendScrollKeys(h *testutil.PopupHarness) {
-	for _, key := range []string{"j", "k", "g", "G"} {
+	for _, key := range []string{"j", "k", "g", "G", "ctrl+d", "ctrl+u", "home", "end", "down", "up"} {
 		h.SendKey(key)
-	}
-	for _, key := range []tea.KeyType{tea.KeyCtrlD, tea.KeyCtrlU, tea.KeyHome, tea.KeyEnd, tea.KeyDown, tea.KeyUp} {
-		h.SendSpecialKey(key)
 	}
 }
 

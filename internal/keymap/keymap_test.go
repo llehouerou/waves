@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestByContext(t *testing.T) {
@@ -155,18 +155,23 @@ func TestBindingsHaveValidContexts(t *testing.T) {
 	}
 }
 
-// producibleKeyNames returns every key name Bubble Tea v1 gives a non-rune
-// key: the String() of a tea.KeyMsg for each KeyType, with or without Alt.
+// producibleKeyNames returns every key name Bubble Tea v2 gives a key press:
+// the String() of each ASCII and special key code, with any of ctrl, alt and
+// shift held.
 func producibleKeyNames() map[string]bool {
 	names := make(map[string]bool)
-	// Bubble Tea v1 key types run from about -90 to 127 (keyDEL): the sweep
-	// over-approximates on purpose, unknown types have no name and are skipped.
-	for kt := tea.KeyType(-1000); kt <= 1000; kt++ {
-		if kt == tea.KeyRunes {
-			continue
-		}
-		for _, alt := range []bool{false, true} {
-			if s := (tea.KeyMsg{Type: kt, Alt: alt}).String(); s != "" {
+	// Special keys follow KeyExtended: the sweep over-approximates on purpose,
+	// unknown codes only add names no binding uses.
+	var codes []rune
+	for c := range rune(0x80) {
+		codes = append(codes, c)
+	}
+	for c := tea.KeyExtended + 1; c <= tea.KeyExtended+1000; c++ {
+		codes = append(codes, c)
+	}
+	for _, code := range codes {
+		for mod := range tea.KeyMod(8) { // every set of shift (1), alt (2) and ctrl (4)
+			if s := (tea.Key{Code: code, Mod: mod}).String(); s != "" {
 				names[s] = true
 			}
 		}

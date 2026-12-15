@@ -2,7 +2,7 @@
 package app
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
@@ -51,7 +51,7 @@ func (m Model) handlePlaybackMsg(msg PlaybackMessage) (tea.Model, tea.Cmd) {
 		return m, cmd
 	case AlbumArtLoadedMsg:
 		if m.AlbumArt != nil {
-			m.albumArtPendingTransmit = m.AlbumArt.Commit(msg.Path, msg.PNG)
+			m.AlbumArt.Commit(msg.Path, msg.Cover)
 		}
 		return m, nil
 	case LyricsUpdateMsg:
@@ -143,7 +143,7 @@ func (m Model) handlePlaybackStarted() (tea.Model, tea.Cmd) {
 func (m *Model) handlePlaybackStopped() {
 	m.stopTick()
 	if m.AlbumArt != nil {
-		m.albumArtPendingTransmit = m.AlbumArt.Clear()
+		m.AlbumArt.Clear()
 	}
 	if m.Popups.Lyrics() != nil {
 		m.Popups.Hide(popupctl.Lyrics)
@@ -191,7 +191,7 @@ func (m Model) handleServiceTrackChanged(_ ServiceTrackChangedMsg) (tea.Model, t
 // (issue #49).
 func albumArtLoadCmd(art *albumart.Renderer, path string) tea.Cmd {
 	return func() tea.Msg {
-		return AlbumArtLoadedMsg{Path: path, PNG: art.LoadTrack(path)}
+		return AlbumArtLoadedMsg{Path: path, Cover: art.LoadTrack(path)}
 	}
 }
 
@@ -213,6 +213,26 @@ func (m *Model) albumArtCmdIfNeeded() tea.Cmd {
 		return nil
 	}
 	return albumArtLoadCmd(m.AlbumArt, track.Path)
+}
+
+// requestImageSupport asks the terminal how it draws images, so the size of
+// its cells is known before the first cover is loaded.
+func (m Model) requestImageSupport() tea.Cmd {
+	if m.AlbumArt == nil {
+		return nil
+	}
+	return tea.RequestImageSupport
+}
+
+// handleImageSupport sizes the covers to the terminal's cells, loading the
+// cover shown again when they changed.
+func (m Model) handleImageSupport(msg tea.ImageSupportMsg) (tea.Model, tea.Cmd) {
+	if m.AlbumArt == nil {
+		return m, nil
+	}
+	m.AlbumArt.SetCellSize(msg.CellWidth, msg.CellHeight)
+	cmd := m.albumArtCmdIfNeeded()
+	return m, cmd
 }
 
 // handleServiceError handles errors from the playback service.

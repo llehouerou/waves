@@ -7,8 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/popup"
@@ -154,12 +153,9 @@ func TestRetag_CompleteViewScrollsItsFailedFiles(t *testing.T) {
 			assertView(t, h, fileName(30)+": read-only file")
 			h.SendKey("g")
 			assertView(t, h, fileName(1)+": read-only file")
-			for _, key := range []tea.KeyMsg{
-				{Type: tea.KeyRunes, Runes: []rune("j")}, {Type: tea.KeyCtrlD},
-				{Type: tea.KeyRunes, Runes: []rune("k")}, {Type: tea.KeyCtrlU},
-			} {
+			for _, key := range []string{"j", "ctrl+d", "k", "ctrl+u"} {
 				before := rangeOf(h)
-				h.SendMsg(key)
+				h.SendKey(key)
 				if rangeOf(h) == before {
 					t.Errorf("%s left the range at %s", key, before)
 				}
@@ -311,8 +307,8 @@ func TestRetag_ScrollKeysDoNothingInTheListsAndTheProgressView(t *testing.T) {
 		h, m := open(80, 24)
 		h.SendKey("j")
 		before, state := view(h), m.state
-		for _, key := range []tea.KeyType{tea.KeyCtrlD, tea.KeyCtrlU, tea.KeyHome, tea.KeyEnd} {
-			h.SendSpecialKey(key)
+		for _, key := range []string{"ctrl+d", "ctrl+u", "home", "end"} {
+			h.SendKey(key)
 		}
 		h.SendKey("g")
 		h.SendKey("G")
@@ -366,11 +362,7 @@ func TestRetag_EveryViewKeepsItsHelpLineAtAnyHeight(t *testing.T) {
 				m := popupModel(t, h)
 				for _, key := range []string{"j", "k", "g", "G", "ctrl+d", "ctrl+u"} {
 					if r := testutil.PanicOf(func() {
-						if key == "ctrl+d" || key == "ctrl+u" {
-							h.SendMsg(tea.KeyMsg{Type: map[string]tea.KeyType{"ctrl+d": tea.KeyCtrlD, "ctrl+u": tea.KeyCtrlU}[key]})
-						} else {
-							h.SendKey(key)
-						}
+						h.SendKey(key)
 						h.View()
 					}); r != nil {
 						t.Fatalf("%s at %dx%d, %s: panics: %v", name, width, height, key, r)

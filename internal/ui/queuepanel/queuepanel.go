@@ -1,7 +1,7 @@
 package queuepanel
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/keymap"
@@ -87,7 +87,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	}
 
 	// Handle custom keys (only if focused)
-	if key, ok := msg.(tea.KeyMsg); ok && m.IsFocused() {
+	if key, ok := msg.(tea.KeyPressMsg); ok && m.IsFocused() {
 		return m.handleAction(keys.Resolve(key.String()))
 	}
 

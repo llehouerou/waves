@@ -1,9 +1,10 @@
 package popup
 
 import (
+	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/llehouerou/waves/internal/ui/render"
@@ -13,7 +14,7 @@ import (
 // Style configures the popup appearance.
 type Style struct {
 	Border      lipgloss.Border
-	BorderColor lipgloss.Color
+	BorderColor color.Color
 	TitleStyle  lipgloss.Style
 	FooterStyle lipgloss.Style
 }
@@ -101,7 +102,7 @@ func (p *Dialog) Render(termWidth, termHeight int) string {
 		Border(style.Border).
 		BorderForeground(style.BorderColor).
 		Padding(0, 1).
-		Width(textWidth + 2) // lipgloss counts the padding in the width
+		Width(textWidth + 4) // lipgloss counts the padding and the border in the width
 	if t.HasExplicitBackground {
 		boxStyle = boxStyle.BorderBackground(t.BgBase)
 	}
@@ -239,8 +240,8 @@ func RenderBordered(content string, screenW, screenH int, size SizeConfig) strin
 	boxStyle := pt.BaseStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(pt.Border).
-		Width(width-2). // Account for border
-		Height(height-2).
+		Width(width). // lipgloss counts the border in the size
+		Height(height).
 		Padding(1, 2)
 	if pt.HasExplicitBackground {
 		boxStyle = boxStyle.BorderBackground(pt.BgBase)

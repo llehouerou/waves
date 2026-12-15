@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui/render"
 	"github.com/llehouerou/waves/internal/ui/styles"
@@ -96,7 +96,7 @@ func Render(state State, width int) string {
 	content := strings.Join(lines, "\n")
 
 	return styles.PanelStyle(false).
-		Width(innerWidth).
+		Width(width).
 		Render(content)
 }
 

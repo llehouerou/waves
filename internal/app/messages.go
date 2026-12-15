@@ -2,9 +2,10 @@
 package app
 
 import (
+	"image"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
@@ -131,10 +132,10 @@ type AlbumArtUpdateMsg struct{}
 func (AlbumArtUpdateMsg) playbackMessage() {}
 
 // AlbumArtLoadedMsg carries album art read off the UI goroutine, ready to be
-// handed to the terminal. PNG is nil when the track has no usable cover.
+// shown. Cover is nil when the track has no usable cover.
 type AlbumArtLoadedMsg struct {
-	Path string
-	PNG  []byte
+	Path  string
+	Cover image.Image
 }
 
 func (AlbumArtLoadedMsg) playbackMessage() {}

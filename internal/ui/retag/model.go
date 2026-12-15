@@ -4,7 +4,7 @@
 package retag
 
 import (
-	"github.com/charmbracelet/bubbles/textinput"
+	"charm.land/bubbles/v2/textinput"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui"
@@ -118,7 +118,7 @@ func New(albumArtist, albumName string, mbClient mbworkflow.Client, lib Library)
 	ti := textinput.New()
 	ti.Placeholder = "Search artist album..."
 	ti.CharLimit = 256
-	ti.Width = 50
+	ti.SetWidth(50)
 
 	m := &Model{
 		state:              StateLoading,
@@ -138,7 +138,7 @@ func New(albumArtist, albumName string, mbClient mbworkflow.Client, lib Library)
 // SetSize sets the dimensions of the retag popup.
 func (m *Model) SetSize(width, height int) {
 	m.Base.SetSize(width, height)
-	m.searchInput.Width = max(width-4, 0)
+	m.searchInput.SetWidth(max(width-4, 0))
 }
 
 // Retags reports whether the popup is about the album a retag was asked for.

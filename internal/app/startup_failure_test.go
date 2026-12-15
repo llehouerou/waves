@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -60,7 +60,7 @@ func TestStartupFailure_EndsTheSession(t *testing.T) {
 			if msg := m.Popups.ErrorMsg(); msg != "" {
 				t.Errorf("error popup = %q, want none", msg)
 			}
-			view := testutil.StripANSI(m.View())
+			view := testutil.StripANSI(m.View().Content)
 			if strings.Contains(view, "Failed to initialize application") {
 				t.Errorf("the view shows the initialization error:\n%s", view)
 			}
@@ -76,9 +76,9 @@ func TestStartupFailure_EndsTheSession(t *testing.T) {
 			assertCoreClosed(t, m.Core)
 
 			for _, msg := range []tea.Msg{
-				tea.KeyMsg{Type: tea.KeyF2},
-				tea.KeyMsg{Type: tea.KeyF3},
-				tea.KeyMsg{Type: tea.KeyF4},
+				tea.KeyPressMsg{Code: tea.KeyF2},
+				tea.KeyPressMsg{Code: tea.KeyF3},
+				tea.KeyPressMsg{Code: tea.KeyF4},
 				keyMsg("h"),
 				keyMsg(keyEnter),
 				LibraryScanCompleteMsg{},
@@ -88,7 +88,7 @@ func TestStartupFailure_EndsTheSession(t *testing.T) {
 				if cmd != nil {
 					t.Errorf("%T %v: returned a command, want none", msg, msg)
 				}
-				if got := next.View(); got != m.View() {
+				if got := next.View().Content; got != m.View().Content {
 					t.Errorf("%T %v: the view changed:\n%s", msg, msg, testutil.StripANSI(got))
 				}
 				m = next

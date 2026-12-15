@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/downloads"
@@ -166,7 +166,7 @@ func TestDownloadQueued_BackspaceStopsWaiting(t *testing.T) {
 	for name, err := range map[string]error{"queued": nil, "refused": errors.New("folder taken")} {
 		t.Run(name, func(t *testing.T) {
 			h, m, cmd := queueingPopup(t, &fakeDownloads{queueErr: err})
-			h.SendSpecialKey(tea.KeyBackspace)
+			h.SendKey("backspace")
 			if m.state != StateSlskdResults {
 				t.Fatalf("state = %d, want the results", m.state)
 			}

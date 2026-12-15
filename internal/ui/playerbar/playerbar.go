@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/icons"
@@ -24,29 +24,28 @@ const (
 
 // State holds everything needed to render the player bar.
 type State struct {
-	Playing             bool
-	Paused              bool
-	Track               int
-	TotalTracks         int
-	Disc                int
-	TotalDiscs          int
-	Title               string
-	Artist              string
-	Album               string
-	Year                int
-	Position            time.Duration
-	Duration            time.Duration
-	DisplayMode         DisplayMode
-	Genre               string
-	Format              string  // "MP3" or "FLAC"
-	SampleRate          int     // e.g., 44100
-	BitDepth            int     // e.g., 16, 24
-	RadioEnabled        bool    // Radio mode is active
-	TrackPath           string  // Path to current track (for album art extraction)
-	AlbumArtPlaceholder string  // Blank placeholder for album art area (spaces)
-	HasAlbumArt         bool    // Whether album art is available for placement
-	Volume              float64 // 0.0 to 1.0
-	Muted               bool
+	Playing      bool
+	Paused       bool
+	Track        int
+	TotalTracks  int
+	Disc         int
+	TotalDiscs   int
+	Title        string
+	Artist       string
+	Album        string
+	Year         int
+	Position     time.Duration
+	Duration     time.Duration
+	DisplayMode  DisplayMode
+	Genre        string
+	Format       string  // "MP3" or "FLAC"
+	SampleRate   int     // e.g., 44100
+	BitDepth     int     // e.g., 16, 24
+	RadioEnabled bool    // Radio mode is active
+	TrackPath    string  // Path to current track (for album art extraction)
+	HasAlbumArt  bool    // Whether a cover is drawn in the expanded bar
+	Volume       float64 // 0.0 to 1.0
+	Muted        bool
 }
 
 // Height returns the total height of the player bar for the given mode.
@@ -244,7 +243,7 @@ func renderCompact(s State, width int) string {
 	content.WriteString(separator)
 	content.WriteString(volumeStr)
 
-	return barStyle().Padding(0, 2).Width(width - 2).Render(content.String())
+	return barStyle().Padding(0, 2).Width(width).Render(content.String())
 }
 
 func truncateCompact(s string, maxWidth int) string {
