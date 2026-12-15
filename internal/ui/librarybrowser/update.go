@@ -93,7 +93,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 
 	m.activeColumn = col
 	colHeight := m.columnHeight()
-	headerRows := 0 // lipgloss borders handle the header, mouse Y is relative to content
+	headerRows := 3 // each column's top border, title and blank line; the mouse cell is counted from the panel's top-left
 
 	switch m.activeColumn {
 	case ColumnArtists:

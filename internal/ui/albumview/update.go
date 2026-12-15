@@ -8,7 +8,12 @@ import (
 )
 
 // Update handles messages for the album view.
+// Keys reach it when focused; a mouse event reaches it when it is under the
+// pointer, focused or not.
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
+	if mouse, ok := msg.(tea.MouseMsg); ok {
+		return m.handleMouse(mouse)
+	}
 	if !m.IsFocused() {
 		return m, nil
 	}
@@ -17,9 +22,6 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.SetSize(msg.Width, msg.Height)
 		return m, nil
-
-	case tea.MouseMsg:
-		return m.handleMouse(msg)
 
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)

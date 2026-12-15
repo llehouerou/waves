@@ -84,8 +84,11 @@ func (m *Model[T]) Cursor() *cursor.Cursor {
 // Update handles tea.Msg and returns the action that occurred.
 // The listLen parameter specifies the number of items for navigation bounds.
 // Use Len() if items are stored in the list, or pass an external count.
+//
+// Keys reach the focused list only. A mouse event reaches the list under the
+// pointer, focused or not, its cell counted from the top-left of the panel.
 func (m *Model[T]) Update(msg tea.Msg, listLen int) Result {
-	if !m.IsFocused() {
+	if _, mouse := msg.(tea.MouseMsg); !mouse && !m.IsFocused() {
 		return Result{Index: -1}
 	}
 
