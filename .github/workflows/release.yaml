@@ -90,13 +90,10 @@ jobs:
           echo "Generated release notes:"
           cat release-notes.md
 
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
-
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27"
+          go-version: "1.27.5"
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v6
@@ -110,6 +107,6 @@ jobs:
         run: |
           TAG=${GITHUB_REF#refs/tags/}
           echo "Testing go install for tag: $TAG"
-          GOPROXY=direct go install github.com/llehouerou/waves@$TAG
+          GOPROXY=direct go install "github.com/llehouerou/waves@$TAG"
           which waves
           waves --version

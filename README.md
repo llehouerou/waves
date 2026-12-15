@@ -67,7 +67,7 @@ What depends on the platform:
 
 - **Media keys (MPRIS) and desktop notifications** go through D-Bus and are built on Linux and FreeBSD only. On macOS and Windows, `[notifications]` has no effect.
 - **Export to a removable device**: devices are detected on Linux only. Export to a folder is offered on every platform.
-- **Audio**: the Linux build plays through ALSA and needs its library (`libasound2` on Debian/Ubuntu and openSUSE, `alsa-lib` on Fedora and Arch). The macOS and Windows builds need no extra library.
+- **Audio**: on Linux, waves tries PulseAudio first (including PipeWire's `pipewire-pulse` service), then falls back to ALSA. The fallback needs `libasound.so.2` (`libasound2` or `libasound2t64` on Debian/Ubuntu, `libasound2` on openSUSE, `alsa-lib` on Fedora and Arch). The macOS and Windows builds need no extra library.
 
 The configuration file is `.config/waves/config.toml` in your home directory on every platform (`%USERPROFILE%` on Windows).
 
@@ -138,7 +138,7 @@ These are maintained by others, not by this project, and may lag behind a releas
 go install github.com/llehouerou/waves@latest
 ```
 
-Requires Go 1.25+. On Linux it also needs a C compiler and the ALSA development libraries (`libasound2-dev` on Debian/Ubuntu, `alsa-lib` on Arch); the macOS and Windows builds need neither.
+Requires Go 1.26 or later. Linux builds no longer need ALSA development headers. See [Platforms](#platforms) for playback requirements.
 
 ## Development
 
@@ -148,6 +148,20 @@ cd waves
 make install-hooks  # Install git pre-commit hook
 make run            # Run the app
 ```
+
+### Linux audio smoke test
+
+With `ffmpeg` installed, run each check in a terminal at low volume. Replace `./result/bin/waves` with the binary under test if you don't use Nix.
+
+```bash
+nix build
+bash scripts/test-audio.sh pulse ./result/bin/waves
+bash scripts/test-audio.sh alsa ./result/bin/waves
+```
+
+Each run uses a temporary home and two generated FLAC tracks. Press `F2`, select the `tracks` folder and press `Enter`. Check that `Space` pauses and resumes, `M` mutes and unmutes, and the low tone (44.1 kHz) changes to a higher tone (48 kHz) without a stall or distortion. Quit with `q` between runs.
+
+`pulse` disables the ALSA fallback for this run. `alsa` points waves at a nonexistent PulseAudio socket. Run it on a machine with a working ALSA output that doesn't depend on PulseAudio or have the device locked by another sound server.
 
 ## Controls
 

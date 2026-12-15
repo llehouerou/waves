@@ -17,13 +17,10 @@ pkgs.buildGoModule {
 
   vendorHash = "sha256-tfHsLvRJ/Wvtvo4Zx3K1Be2VirUOaBO7eYJQHGy6tIg=";
 
-  buildInputs = with pkgs; [
-    alsa-lib
-  ];
-
-  nativeBuildInputs = with pkgs; [
-    pkg-config
-  ];
+  # Oto loads ALSA with dlopen, so the normal RPATH cleanup drops it.
+  postFixup = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+    patchelf --add-rpath ${pkgs.lib.makeLibraryPath [ pkgs.alsa-lib ]} "$out/bin/waves"
+  '';
 
   ldflags = [
     "-s"
