@@ -34,7 +34,7 @@ const (
 type Model struct {
 	state       State
 	searchInput textinput.Model
-	searchQuery string
+	searchQuery string // the query of the last artist search
 
 	// Phase 0: new releases list
 	newReleases    Releases // nil until the list is opened
@@ -54,7 +54,7 @@ type Model struct {
 	relEntered *core.Release
 	relRead    request.Pending // the read of the list waited for
 
-	// Artist results
+	// Artist results: nil before a search, empty when it found nothing
 	artistResults  []core.MBArtist
 	artistCursor   cursor.Cursor
 	selectedArtist *core.MBArtist
@@ -124,7 +124,8 @@ type FilterConfig struct {
 // through dls, MusicBrainz requests through mb.
 func New(dls Downloads, mb mbworkflow.Client, filters FilterConfig, lib Library) *Model {
 	ti := textinput.New()
-	ti.Placeholder = "Search artist..."
+	ti.Placeholder = "artist name"
+	ti.Prompt = ""
 	ti.Focus()
 	ti.CharLimit = 256
 	ti.SetWidth(50)
@@ -134,6 +135,10 @@ func New(dls Downloads, mb mbworkflow.Client, filters FilterConfig, lib Library)
 	tiStyles.Focused.Placeholder = t.S().Subtle
 	tiStyles.Focused.Prompt = t.S().Base
 	tiStyles.Cursor.Color = t.FgBase
+	// Blurred while the list of the artists found is browsed: the query
+	// searched stays readable.
+	tiStyles.Blurred.Text = t.S().Base
+	tiStyles.Blurred.Placeholder = t.S().Subtle
 	ti.SetStyles(tiStyles)
 
 	// Determine format filter

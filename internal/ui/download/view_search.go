@@ -6,131 +6,193 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/fit"
 	"github.com/llehouerou/waves/internal/ui/render"
 	"github.com/llehouerou/waves/internal/ui/styles"
 )
 
-// searchView is the search input: a line the user types in.
+// lowScore is the MusicBrainz relevance under which an artist found is shown
+// dimmed: a loose match, rarely the one searched for.
+const lowScore = 60
+
+// searchLabel is the label of the search field.
+const searchLabel = "Search  "
+
+// searchView is the artist step on one screen: the search field, then the
+// artists the last search found, as its list. The field stays on screen while
+// the list is browsed, so what was searched is always in view.
 func (m *Model) searchView() fit.View {
-	return fit.View{Above: []fit.Line{
-		{Text: dimStyle().Render("Search for an artist:")},
-		fit.Keep(m.searchInput.View()),
-	}}
+	width := m.textWidth()
+	above := []fit.Line{
+		fit.Keep(m.searchLine(width)),
+		{Text: render.Separator(width)},
+		{},
+	}
+	switch {
+	case m.state == StateArtistSearching:
+		return fit.View{Above: above}
+	case m.artistResults == nil:
+		hint := "Type an artist name, then press Enter."
+		if m.searchInput.Value() != "" {
+			hint = "Press Enter to search MusicBrainz."
+		}
+		return fit.View{Above: append(above, fit.Line{Text: dimStyle().Render(hint)})}
+	case len(m.artistResults) == 0:
+		msg := fmt.Sprintf("No artist matches %q: check the spelling, or try fewer words.", m.searchQuery)
+		return fit.View{Above: append(above, fit.Keep(dimStyle().Render(render.Cut(msg, width))))}
+	}
+	header, items := m.artistTable(width)
+	return fit.View{
+		Above: append(above, fit.Keep(header)),
+		Items: items,
+		Below: fit.Lines(""),
+	}
 }
 
-// artistColumns holds the pre-computed column values for an artist row.
-type artistColumns struct {
-	name    string
-	disamb  string
-	typeCol string
-	country string
-	years   string
+// searchLine is the search field, the artists found for the last search on
+// its right.
+func (m *Model) searchLine(width int) string {
+	count := ""
+	if len(m.artistResults) > 0 && m.state != StateArtistSearching {
+		noun := "artists"
+		if len(m.artistResults) == 1 {
+			noun = "artist"
+		}
+		count = dimStyle().Render(fmt.Sprintf("%d %s for %q", len(m.artistResults), noun, m.searchQuery))
+	}
+	countW := lipgloss.Width(count)
+	if countW > 0 {
+		countW += 2
+	}
+
+	in := m.searchInput // a copy: the view sizes it for this line only
+	in.SetWidth(max(width-lipgloss.Width(searchLabel)-countW-1, 1))
+	label := styles.T().S().Title.Render(searchLabel)
+	if m.state != StateSearch {
+		label = dimStyle().Render(searchLabel)
+	}
+	return render.Row(label+in.View(), count, width)
 }
 
-// artistView is the artist search results, the artists as its list.
-func (m *Model) artistView() fit.View {
-	return listView("Select an artist:", m.artistItems(m.textWidth()), "No artists found")
+// artistRow is an artist found, in the columns of the table.
+type artistRow struct {
+	name, typ, from, active, about string
+	loose                          bool
 }
 
-// artistItems are the rows of the artists found, each in width columns: the
-// name and its disambiguation take what the other columns leave.
-func (m *Model) artistItems(width int) [][]string {
-	rows := make([]artistColumns, len(m.artistResults))
-	maxCombinedW := 0
-	maxTypeW := 0
-	maxCountryW := 0
-	maxYearsW := 0
+// artistColumn is a column of the artist table: its header, and the cell of
+// each row.
+type artistColumn struct {
+	header string
+	cell   func(*artistRow) string
+	width  int
+}
 
+// artistColGap is the blank between two columns of the artist table.
+const artistColGap = 2
+
+// artistTable is the header line and the rows of the artists found, in width
+// columns. The name column is as wide as the longest name, or as the other
+// columns leave; type, origin and years are never cut, and the description
+// takes what is left, cut first. A column no artist fills is left out.
+func (m *Model) artistTable(width int) (header string, items [][]string) {
+	rows := make([]artistRow, len(m.artistResults))
 	for i := range m.artistResults {
-		a := &m.artistResults[i]
+		rows[i] = newArtistRow(&m.artistResults[i])
+	}
 
-		rows[i].name = a.Name
-		rows[i].disamb = a.Disambiguation
-		rows[i].typeCol = a.Type
-		rows[i].country = a.Country
+	name := artistColumn{header: "NAME", cell: func(r *artistRow) string { return r.name }}
+	fixed := []artistColumn{
+		{header: "TYPE", cell: func(r *artistRow) string { return r.typ }},
+		{header: "FROM", cell: func(r *artistRow) string { return r.from }},
+		{header: "ACTIVE", cell: func(r *artistRow) string { return r.active }},
+	}
+	name.width = columnWidth(name, rows)
+	var shown []artistColumn
+	used := listMarkerWidth
+	for _, c := range fixed {
+		if c.width = columnWidth(c, rows); c.width > 0 {
+			shown = append(shown, c)
+			used += c.width + artistColGap
+		}
+	}
+	name.width = min(name.width, max(width-used-artistColGap, minNameWidth))
+	used += name.width + artistColGap
+	aboutW := width - used
+	if aboutW < minNameWidth {
+		aboutW = 0
+	}
 
-		if a.BeginYear != "" {
-			years := a.BeginYear + "-"
-			if a.EndYear != "" {
-				years += a.EndYear
+	var h strings.Builder
+	h.WriteString(render.EmptyLine(listMarkerWidth) + render.Pad(name.header, name.width+artistColGap))
+	for _, c := range shown {
+		h.WriteString(render.Pad(c.header, c.width+artistColGap))
+	}
+	header = dimStyle().Render(render.Cut(strings.TrimRight(h.String(), " "), width))
+
+	cursor := -1
+	if m.state == StateArtistResults {
+		cursor = m.artistCursor.Pos()
+	}
+	items = make([][]string, len(rows))
+	for i := range rows {
+		r := &rows[i]
+		cells := make([]string, 0, 1+len(shown))
+		cells = append(cells, render.Pad(render.Cut(r.name, name.width), name.width)+render.EmptyLine(artistColGap))
+		for _, c := range shown {
+			cells = append(cells, render.Pad(c.cell(r), c.width+artistColGap))
+		}
+		about := render.Cut(r.about, aboutW)
+		plain := strings.TrimRight(strings.Join(cells, "")+about, " ")
+
+		// A loose match is dimmed whole; a close one shows its name first.
+		styled := dimStyle().Render(strings.Join(cells, "") + about)
+		if !r.loose {
+			var b strings.Builder
+			b.WriteString(styles.T().S().Base.Render(cells[0]))
+			for j, c := range shown {
+				st := dimStyle()
+				if c.header == "TYPE" {
+					st = typeStyle()
+				}
+				b.WriteString(st.Render(cells[j+1]))
 			}
-			rows[i].years = years
+			b.WriteString(dimStyle().Render(about))
+			styled = b.String()
 		}
-
-		maxCombinedW = max(maxCombinedW, combinedWidth(rows[i].name, rows[i].disamb))
-		maxTypeW = max(maxTypeW, lipgloss.Width(rows[i].typeCol))
-		maxCountryW = max(maxCountryW, lipgloss.Width(rows[i].country))
-		maxYearsW = max(maxYearsW, lipgloss.Width(rows[i].years))
+		items[i] = []string{listRow(plain, styled, i == cursor, width)}
 	}
-
-	const colGap = 2
-	const prefixW = 2
-	// The other columns are never truncated: the name gives way to them.
-	fixedColsW := prefixW + colGap + maxTypeW + colGap + maxCountryW + colGap + maxYearsW
-	maxAllowedCombinedW := max(width-fixedColsW, minNameWidth)
-	if maxCombinedW > maxAllowedCombinedW {
-		maxCombinedW = maxAllowedCombinedW
-		truncateArtistRows(rows, maxCombinedW)
-	}
-
-	cursorPos := m.artistCursor.Pos()
-	items := make([][]string, len(rows))
-	for i := range rows {
-		row := &rows[i]
-
-		// Build the combined name+disamb text, then pad to fixed column width.
-		combined := row.name
-		if row.disamb != "" {
-			combined += " " + row.disamb
-		}
-		combinedPad := colGap + maxCombinedW - lipgloss.Width(combined)
-		typePad := colGap + maxTypeW - lipgloss.Width(row.typeCol)
-
-		// The row as the cursor shows it.
-		plain := combined + strings.Repeat(" ", combinedPad) +
-			row.typeCol + strings.Repeat(" ", typePad) +
-			fmt.Sprintf("%-*s%s", maxCountryW+colGap, row.country, row.years)
-
-		// Name in normal style, disamb in dim.
-		styled := styles.T().S().Base.Render(row.name)
-		if row.disamb != "" {
-			styled += render.EmptyLine(1) + dimStyle().Render(row.disamb)
-		}
-		styled += render.EmptyLine(combinedPad) +
-			typeStyle().Render(row.typeCol+render.EmptyLine(typePad)) +
-			dimStyle().Render(fmt.Sprintf("%-*s%s", maxCountryW+colGap, row.country, row.years))
-
-		items[i] = []string{listRow(plain, styled, i == cursorPos, width)}
-	}
-	return items
+	return header, items
 }
 
-// combinedWidth returns the display width of "name disamb" (with space) or just "name".
-func combinedWidth(name, disamb string) int {
-	w := lipgloss.Width(name)
-	if disamb != "" {
-		w += 1 + lipgloss.Width(disamb)
+// listMarkerWidth is the width of the mark listRow puts before a row.
+const listMarkerWidth = 2
+
+// columnWidth is the width of column c over rows: its widest cell, or its
+// header when wider; 0 when no row fills it.
+func columnWidth(c artistColumn, rows []artistRow) int {
+	w := 0
+	for i := range rows {
+		w = max(w, lipgloss.Width(c.cell(&rows[i])))
 	}
-	return w
+	if w == 0 {
+		return 0
+	}
+	return max(w, lipgloss.Width(c.header))
 }
 
-// truncateArtistRows truncates disamb first, then name, so each row fits within maxW.
-func truncateArtistRows(rows []artistColumns, maxW int) {
-	for i := range rows {
-		w := combinedWidth(rows[i].name, rows[i].disamb)
-		if w <= maxW {
-			continue
-		}
-		// Try dropping disamb entirely.
-		nameW := lipgloss.Width(rows[i].name)
-		if nameW <= maxW {
-			// Truncate disamb to fit: maxW - nameW - 1 (space separator).
-			rows[i].disamb = render.Cut(rows[i].disamb, max(maxW-nameW-1, 0))
-			continue
-		}
-		// Name alone is too long; drop disamb and truncate name.
-		rows[i].disamb = ""
-		rows[i].name = render.Cut(rows[i].name, maxW)
+// newArtistRow is the row of artist a.
+func newArtistRow(a *core.MBArtist) artistRow {
+	r := artistRow{
+		name:  a.Name,
+		typ:   a.Type,
+		from:  a.Country,
+		about: a.Disambiguation,
+		loose: a.Score < lowScore,
 	}
+	if a.BeginYear != "" {
+		r.active = a.BeginYear + "–" + a.EndYear
+	}
+	return r
 }
