@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
@@ -301,7 +301,7 @@ func TestDownloadQueued_APopupTakenBackToItsResultsStaysThere(t *testing.T) {
 	m, _ := newDownloadsTestModel(t)
 	dl, queue := queueingDownloadPopup(t, m)
 	m.Popups.Show(popupctl.Download, dl)
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	mode := m.Navigation.ViewMode()
 
 	m, cmd := updateModel(t, m, queue())
@@ -424,7 +424,7 @@ func TestDownloadPopup_DropsTheReleaseDetailsAskedByAClosedRetagPopup(t *testing
 	if details == nil {
 		t.Fatal("the retag popup asked MusicBrainz nothing")
 	}
-	m, cmd := updateModel(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m, cmd := updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
 	m, _ = updateModel(t, m, cmd())
 	if m.Popups.IsVisible(popupctl.Retag) {
 		t.Fatal("the retag popup is still open")

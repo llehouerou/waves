@@ -1,4 +1,3 @@
-// Package albumart provides terminal-based album cover rendering using Kitty graphics protocol.
 package albumart
 
 import (

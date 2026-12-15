@@ -3,7 +3,7 @@ package popupctl
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/popup"
 )

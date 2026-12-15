@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -70,7 +68,7 @@ func TestRetag_ASearchForgetsTheCutOfTheArtistsGroups(t *testing.T) {
 	h, m := artistGroupsPopup(t, 6235)
 
 	h.SendKey("/")
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 	h.SendKey("low")
 	settle(t, h, h.SendEnter())
 
@@ -85,7 +83,7 @@ func TestRetag_ACutListOfReleasesTellsBothNumbers(t *testing.T) {
 	assertView(t, h, "2 of 2500 releases read from MusicBrainz")
 
 	// Back on the groups, the releases are forgotten with their cut.
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
 	if m.state != StateReleaseGroupResults {
 		t.Fatalf("state = %d, want the list of the release groups", m.state)
 	}

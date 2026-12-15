@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/core"
@@ -44,11 +44,11 @@ func showQueuePanel(t *testing.T, m Model) Model {
 func queueKeyMsg(key string) tea.Msg {
 	switch key {
 	case "ctrl+z":
-		return tea.KeyMsg{Type: tea.KeyCtrlZ}
+		return tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl}
 	case "ctrl+y":
-		return tea.KeyMsg{Type: tea.KeyCtrlY}
+		return tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl}
 	case "ctrl+a":
-		return tea.KeyMsg{Type: tea.KeyCtrlA}
+		return tea.KeyPressMsg{Code: 'a', Mod: tea.ModCtrl}
 	}
 	return keyMsg(key)
 }

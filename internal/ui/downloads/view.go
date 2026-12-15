@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui"
@@ -93,8 +93,8 @@ func (m Model) View() string {
 	content := header + "\n" + separator + "\n" + downloadList
 
 	return styles.PanelStyle(m.IsFocused()).
-		Width(innerWidth).
-		Height(innerHeight).
+		Width(innerWidth + ui.BorderHeight).
+		Height(innerHeight + ui.BorderHeight).
 		Render(content)
 }
 

@@ -4,7 +4,8 @@ package app
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/core"
@@ -20,11 +21,16 @@ import (
 
 // View renders the application UI: the screen the quit key left while the
 // core closes.
-func (m Model) View() string {
-	if m.closing {
-		return m.closingView
+func (m Model) View() tea.View {
+	content := m.closingView
+	if !m.closing {
+		content = m.view()
 	}
-	return m.view()
+	v := tea.NewView(content)
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	v.Images = m.albumArtImages()
+	return v
 }
 
 // closingScreen is the screen while the core closes: what it showed, with the
@@ -89,14 +95,6 @@ func (m Model) view() string {
 	// Ensure view is exactly terminal height (pad or truncate if needed)
 	view = enforceHeight(view, m.Layout.Width(), m.Layout.Height())
 
-	// Prepend album art transmission if pending (sent once per track)
-	if m.albumArtPendingTransmit != "" {
-		view = m.albumArtPendingTransmit + view
-	}
-
-	// Append album art placement command (Kitty graphics protocol)
-	view += m.getAlbumArtPlacement()
-
 	return view
 }
 
@@ -148,23 +146,25 @@ func (m Model) renderPanels() string {
 	return header + "\n" + view
 }
 
-// getAlbumArtPlacement returns the graphics commands for album art: the
-// removal of the covers replaced since, and the placement of the current one
-// when the expanded player bar shows it.
-func (m Model) getAlbumArtPlacement() string {
+// albumArtImages returns the cover the expanded player bar shows, in the box
+// its placeholder leaves for it. Bubble Tea draws it, and removes it once it
+// is no longer in the view.
+func (m Model) albumArtImages() []tea.Image {
 	if m.AlbumArt == nil {
-		return ""
+		return nil
 	}
-
-	// Row 0 places nothing. The removals go out whatever is on screen: a
-	// track with no cover has nothing to place, and still a cover to remove.
-	imageRow := 0
-	if playerRow := m.PlayerBarRow(); playerRow > 0 && m.Layout.PlayerDisplayMode() == playerbar.ModeExpanded {
-		imageRow = playerRow + 1 // just after the top border, no vertical padding
+	playerRow := m.PlayerBarRow()
+	if playerRow == 0 || !playerbar.ShowsAlbumArt(m.playerBarState(), m.Layout.Width()) {
+		return nil
 	}
-	imageCol := 4 // left border (1) + horizontal padding (2) + 1
-
-	return m.AlbumArt.GetPlacementCmd(imageRow, imageCol)
+	cover := m.AlbumArt.Cover()
+	return []tea.Image{{
+		Image:  cover,
+		X:      3,         // left border (1) + horizontal padding (2)
+		Y:      playerRow, // PlayerBarRow is the 1-based row of the top border
+		Width:  playerbar.AlbumArtWidth,
+		Height: playerbar.AlbumArtHeight,
+	}}
 }
 
 // enforceHeight ensures the view has exactly the specified number of lines.
@@ -293,18 +293,15 @@ func joinColumnsView(left, right string) string {
 
 // renderPlayerBar renders the player bar with radio state.
 func (m Model) renderPlayerBar() string {
+	return playerbar.Render(m.playerBarState(), m.Layout.Width())
+}
+
+// playerBarState is what the player bar shows, the cover included.
+func (m Model) playerBarState() playerbar.State {
 	state := playerbar.NewState(m.Core.Playback(), m.Layout.PlayerDisplayMode())
 	state.RadioEnabled = m.Core.Playback().RepeatMode() == core.RepeatRadio
-
-	// Set up album art placeholder for expanded mode
-	if state.DisplayMode == playerbar.ModeExpanded && state.TrackPath != "" && m.AlbumArt != nil {
-		state.HasAlbumArt = m.AlbumArt.HasImage()
-		if state.HasAlbumArt {
-			state.AlbumArtPlaceholder = m.AlbumArt.GetPlaceholder()
-		}
-	}
-
-	return playerbar.Render(state, m.Layout.Width())
+	state.HasAlbumArt = state.TrackPath != "" && m.AlbumArt != nil && m.AlbumArt.HasImage()
+	return state
 }
 
 // renderEmptyLibrary renders a helpful message when no library sources are configured.
@@ -361,7 +358,7 @@ func (m Model) renderEmptyLibrary() string {
 
 	// Wrap with panel style (focused since navigator has focus in library view)
 	focused := m.Navigation.IsNavigatorFocused()
-	return styles.PanelStyle(focused).Width(innerWidth).Render(content)
+	return styles.PanelStyle(focused).Width(innerWidth + ui.BorderHeight).Render(content)
 }
 
 // renderNotifications renders all notification messages.
@@ -385,5 +382,5 @@ func (m Model) renderNotifications() string {
 	}
 
 	content := strings.Join(lines, "\n")
-	return styles.PanelStyle(false).Width(innerWidth).Render(content)
+	return styles.PanelStyle(false).Width(innerWidth + ui.BorderHeight).Render(content)
 }

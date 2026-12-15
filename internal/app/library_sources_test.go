@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -63,7 +63,7 @@ func addSourceTyped(t *testing.T, m Model, path string) Model {
 	m, _ = updateModel(t, m, keyMsg("f"))
 	m, _ = updateModel(t, m, keyMsg("p"))
 	m, _ = updateModel(t, m, keyMsg("a"))
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(path)})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyExtended, Text: path})
 	m, cmd := updateModel(t, m, keyMsg(keyEnter))
 	if cmd == nil {
 		t.Fatalf("typing %s added no source", path)

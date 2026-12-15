@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui"
@@ -127,7 +127,7 @@ func (m *Model) Init() tea.Cmd {
 // Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	case FetchedMsg:
 		return m.handleFetched(msg)
@@ -135,7 +135,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	key := msg.String()
 	switch key {
 	case "esc", "q":

@@ -62,7 +62,7 @@ var Bindings = []Binding{
 	{ActionNewReleases, []string{"f n"}, "New releases", ContextGlobal},
 
 	// Playback
-	{ActionPlayPause, []string{" "}, "Play/pause", ContextPlayback},
+	{ActionPlayPause, []string{"space"}, "Play/pause", ContextPlayback},
 	{ActionStop, []string{"s"}, "Stop", ContextPlayback},
 	{ActionNextTrack, []string{"pgdown"}, "Next track", ContextPlayback},
 	{ActionPrevTrack, []string{"pgup"}, "Previous track", ContextPlayback},

@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -221,8 +219,8 @@ func TestAddMode_Backspace(t *testing.T) {
 	h.SendKey("a")
 	h.SendKey("b")
 	h.SendKey("c")
-	h.SendSpecialKey(tea.KeyBackspace)
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
+	h.SendKey("backspace")
 
 	if err := h.AssertViewContains("> a"); err != "" {
 		t.Error(err)

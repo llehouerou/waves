@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/core"
@@ -41,17 +41,17 @@ func TestMainScreen_RendersAtAnyTerminalSizeWithoutPanicking(t *testing.T) {
 			return inLibraryMode(t, navctl.LibraryModeBrowser)
 		}},
 		{"file browser", func(t *testing.T) Model {
-			return sendKey(t, newSeededTestModel(t), tea.KeyMsg{Type: tea.KeyF2})
+			return sendKey(t, newSeededTestModel(t), tea.KeyPressMsg{Code: tea.KeyF2})
 		}},
 		{"playlists", func(t *testing.T) Model {
-			return sendKey(t, newSeededTestModel(t), tea.KeyMsg{Type: tea.KeyF3})
+			return sendKey(t, newSeededTestModel(t), tea.KeyPressMsg{Code: tea.KeyF3})
 		}},
 		{"downloads, slskd not configured", func(t *testing.T) Model {
-			return sendKey(t, newSeededTestModel(t), tea.KeyMsg{Type: tea.KeyF4})
+			return sendKey(t, newSeededTestModel(t), tea.KeyPressMsg{Code: tea.KeyF4})
 		}},
 		{"downloads, slskd configured", func(t *testing.T) Model {
 			m, _ := newDownloadsTestModel(t)
-			return sendKey(t, m, tea.KeyMsg{Type: tea.KeyF4})
+			return sendKey(t, m, tea.KeyPressMsg{Code: tea.KeyF4})
 		}},
 		{"downloads, with a download", func(t *testing.T) Model {
 			m, _ := newDownloadsTestModel(t)
@@ -59,7 +59,7 @@ func TestMainScreen_RendersAtAnyTerminalSizeWithoutPanicking(t *testing.T) {
 				t.Fatalf("queue: %v", err)
 			}
 			m = pumpUntil[ServiceDownloadsChangedMsg](t, m)
-			return sendKey(t, m, tea.KeyMsg{Type: tea.KeyF4})
+			return sendKey(t, m, tea.KeyPressMsg{Code: tea.KeyF4})
 		}},
 	}
 	playbacks := []struct {
@@ -122,7 +122,7 @@ func renderAt(t *testing.T, m Model, width, height int) (panicked any) {
 		}
 	}()
 	m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: width, Height: height})
-	_ = m.View()
+	_ = m.View().Content
 	return nil
 }
 
@@ -200,8 +200,8 @@ func TestPopups_RenderAtAnyTerminalSizeWithoutPanicking(t *testing.T) {
 			m := sendKey(t, newSeededTestModel(t), keyMsg("/"))
 			m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: 120, Height: 40})
 			// The artist is listed twice: under the cursor of the library and of the search.
-			if strings.Count(testutil.StripANSI(m.View()), "> Album Artist") != 2 {
-				t.Fatalf("the search lists no result:\n%s", testutil.StripANSI(m.View()))
+			if strings.Count(testutil.StripANSI(m.View().Content), "> Album Artist") != 2 {
+				t.Fatalf("the search lists no result:\n%s", testutil.StripANSI(m.View().Content))
 			}
 			return m
 		}},

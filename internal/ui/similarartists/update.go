@@ -1,7 +1,7 @@
 package similarartists
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
@@ -11,7 +11,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
 	case FetchResultMsg:
 		return m.handleFetchResult(msg), nil
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	}
 	return m, nil
@@ -32,7 +32,7 @@ func (m *Model) handleFetchResult(msg FetchResultMsg) *Model {
 	return m
 }
 
-func (m *Model) handleKey(msg tea.KeyMsg) (*Model, tea.Cmd) {
+func (m *Model) handleKey(msg tea.KeyPressMsg) (*Model, tea.Cmd) {
 	// Allow closing on error state
 	if m.errorMsg != "" || m.loading {
 		if msg.String() == "esc" || msg.String() == "q" {

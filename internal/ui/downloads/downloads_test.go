@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	dl "github.com/llehouerou/waves/internal/downloads"
 	"github.com/llehouerou/waves/internal/musicbrainz"
@@ -35,17 +35,17 @@ func sampleDownloads() []dl.Download {
 }
 
 func sendKey(m *Model, key string) {
-	*m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+	*m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyExtended, Text: key})
 }
 
-func sendSpecialKey(m *Model, keyType tea.KeyType) {
-	*m, _ = m.Update(tea.KeyMsg{Type: keyType})
+func sendSpecialKey(m *Model, code rune) {
+	*m, _ = m.Update(tea.KeyPressMsg{Code: code})
 }
 
 func getAction(t *testing.T, m *Model, key string) action.Action {
 	t.Helper()
 	var cmd tea.Cmd
-	*m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+	*m, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyExtended, Text: key})
 	if cmd == nil {
 		t.Fatal("expected command, got nil")
 	}
@@ -274,7 +274,7 @@ func TestDownloads_RetryFailedAction(t *testing.T) {
 	m.SetDownloads([]dl.Download{sampleDownload(1, "Artist", "Album", dl.StatusFailed)})
 
 	var cmd tea.Cmd
-	m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	m, cmd = m.Update(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
 	if cmd == nil {
 		t.Fatal("expected command, got nil")
 	}
@@ -292,7 +292,7 @@ func TestDownloads_RetryFailedAction(t *testing.T) {
 
 	// No failed files: silent no-op
 	m.SetDownloads(sampleDownloads())
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlR}); cmd != nil {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl}); cmd != nil {
 		t.Error("expected no command when nothing failed")
 	}
 }
@@ -704,7 +704,7 @@ func TestDownloads_NotFocusedIgnoresKeys(t *testing.T) {
 	m.SetDownloads(sampleDownloads())
 
 	var cmd tea.Cmd
-	m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyExtended, Text: "D"})
 
 	if cmd != nil {
 		t.Error("unfocused model should not produce command for custom keys")

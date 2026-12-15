@@ -58,7 +58,7 @@ func expectFirstTrackStarted(t *testing.T, m Model, wantPlays []string) {
 func TestSpace_OnAQueueWithNoCurrentTrack_StartsTheFirstTrack(t *testing.T) {
 	m := newQueuedAlbumTestModel(t)
 
-	m, _ = updateModel(t, m, keyMsg(" "))
+	m, _ = updateModel(t, m, keyMsg("space"))
 
 	expectFirstTrackStarted(t, m, []string{"/lib/Album Title/1.mp3"})
 }
@@ -77,7 +77,7 @@ func TestSpace_AfterTheCurrentTrackWasRemoved_StartsTheFirstTrack(t *testing.T) 
 		t.Fatalf("stop: %v", err)
 	}
 
-	m, _ = updateModel(t, m, keyMsg(" "))
+	m, _ = updateModel(t, m, keyMsg("space"))
 
 	expectFirstTrackStarted(t, m, []string{"/lib/Album Title/2.mp3", "/lib/Album Title/1.mp3"})
 }

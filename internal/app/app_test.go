@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
@@ -90,7 +90,7 @@ func TestUpdate_KeyMsg_Quit(t *testing.T) {
 	mock := testPlayer(m.Core)
 	mock.SetState(player.Playing)
 
-	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}
+	msg := tea.KeyPressMsg{Code: 'q', Text: string('q')}
 	_, cmd := m.Update(msg)
 
 	if cmd == nil {
@@ -125,7 +125,7 @@ func TestUpdate_KeyMsg_TogglePause(t *testing.T) {
 	mock.SetState(player.Playing)
 
 	// Space immediately toggles play/pause
-	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}}
+	msg := tea.KeyPressMsg{Code: ' ', Text: string(' ')}
 	m.Update(msg)
 
 	if mock.State() != player.Paused {
@@ -140,7 +140,7 @@ func TestUpdate_KeyMsg_ToggleQueuePanel(t *testing.T) {
 	m := newIntegrationTestModel(t)
 	m.Layout.ShowQueue()
 
-	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}}
+	msg := tea.KeyPressMsg{Code: 'p', Text: string('p')}
 	newModel, _ := m.Update(msg)
 	result, ok := newModel.(Model)
 	if !ok {
@@ -157,7 +157,7 @@ func TestUpdate_KeyMsg_TabSwitchesFocus(t *testing.T) {
 	m.Layout.ShowQueue()
 	m.Navigation.SetFocus(navctl.FocusNavigator)
 
-	msg := tea.KeyMsg{Type: tea.KeyTab}
+	msg := tea.KeyPressMsg{Code: tea.KeyTab}
 	newModel, _ := m.Update(msg)
 	result, ok := newModel.(Model)
 	if !ok {
@@ -197,7 +197,7 @@ func TestUpdate_ErrorMsg_DismissedByAnyKey(t *testing.T) {
 	m := newIntegrationTestModel(t)
 	m.Popups.ShowError("some error")
 
-	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}}
+	msg := tea.KeyPressMsg{Code: 'x', Text: string('x')}
 	newModel, _ := m.Update(msg)
 	result, ok := newModel.(Model)
 	if !ok {

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/player"
 )
@@ -18,20 +18,20 @@ func TestUpdate_PanelsReusedAcrossTicks(t *testing.T) {
 	mock := testPlayer(m.Core)
 	mock.SetState(player.Playing)
 
-	if !strings.Contains(m.View(), "Queue") {
+	if !strings.Contains(m.View().Content, "Queue") {
 		t.Fatal("precondition: queue panel should be visible")
 	}
 
 	// Hide the queue behind Update's back: a tick must not notice.
 	m.Layout.HideQueue()
 	m, _ = updateModel(t, m, TickMsg{Gen: m.tickGen})
-	if !strings.Contains(m.View(), "Queue") {
+	if !strings.Contains(m.View().Content, "Queue") {
 		t.Error("tick should reuse the previously rendered panels")
 	}
 
 	// Any other message re-renders.
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
-	if strings.Contains(m.View(), "Queue") {
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: 'x', Text: string('x')})
+	if strings.Contains(m.View().Content, "Queue") {
 		t.Error("non-tick message should re-render the panels")
 	}
 }

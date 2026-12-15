@@ -3,7 +3,7 @@ package textinput
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
@@ -70,7 +70,7 @@ func TestTextInput_InitialText(t *testing.T) {
 func TestTextInput_AppendToInitialText(t *testing.T) {
 	h := newTestInput("Edit", "hello", nil)
 
-	h.SendKey(" ")
+	h.SendKey("space")
 	h.SendKey("w")
 	h.SendKey("o")
 	h.SendKey("r")
@@ -87,8 +87,8 @@ func TestTextInput_AppendToInitialText(t *testing.T) {
 func TestTextInput_Backspace(t *testing.T) {
 	h := newTestInput("Edit", "hello", nil)
 
-	h.SendSpecialKey(tea.KeyBackspace)
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
+	h.SendKey("backspace")
 	h.SendEnter()
 
 	result := getResult(t, h)
@@ -101,8 +101,8 @@ func TestTextInput_BackspaceOnEmpty(t *testing.T) {
 	h := newTestInput("Name", "", nil)
 
 	// Backspace on empty should not panic
-	h.SendSpecialKey(tea.KeyBackspace)
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
+	h.SendKey("backspace")
 	h.SendEnter()
 
 	result := getResult(t, h)
@@ -225,8 +225,8 @@ func TestTextInput_BackspaceMultibyte(t *testing.T) {
 	h := newTestInput("Search", "привет", nil)
 
 	// Two backspaces should remove two whole runes, not two bytes.
-	h.SendSpecialKey(tea.KeyBackspace)
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
+	h.SendKey("backspace")
 	h.SendEnter()
 
 	result := getResult(t, h)
@@ -239,7 +239,7 @@ func TestTextInput_PasteMultiRune(t *testing.T) {
 	h := newTestInput("Search", "", nil)
 
 	// A paste arrives as a single KeyRunes event carrying many runes.
-	h.SendMsg(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("привет"), Paste: true})
+	h.SendMsg(tea.PasteMsg{Content: "привет"})
 	h.SendEnter()
 
 	result := getResult(t, h)

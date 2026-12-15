@@ -3,7 +3,7 @@ package request
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 type answerMsg struct{ id ID }

@@ -1,7 +1,7 @@
 // Package cursor provides a reusable cursor component for scrollable lists.
 package cursor
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // MouseResult indicates what mouse action occurred.
 type MouseResult int
@@ -210,19 +210,20 @@ func (c *Cursor) HandleKey(key string, listLen, height int) bool {
 //
 // Returns the action type and the clicked row index (-1 if not a click).
 func (c *Cursor) HandleMouse(msg tea.MouseMsg, listLen, height, headerRows int) (result MouseResult, row int) {
-	switch msg.Button { //nolint:exhaustive // Only handling specific mouse events
-	case tea.MouseButtonWheelUp:
+	mouse := msg.Mouse()
+	switch mouse.Button { //nolint:exhaustive // Only handling specific mouse events
+	case tea.MouseWheelUp:
 		c.Move(-1, listLen, height)
 		return MouseScrolled, -1
-	case tea.MouseButtonWheelDown:
+	case tea.MouseWheelDown:
 		c.Move(1, listLen, height)
 		return MouseScrolled, -1
-	case tea.MouseButtonLeft, tea.MouseButtonMiddle:
-		if msg.Action == tea.MouseActionPress {
-			row := c.offset + msg.Y - headerRows
+	case tea.MouseLeft, tea.MouseMiddle:
+		if _, press := msg.(tea.MouseClickMsg); press {
+			row := c.offset + mouse.Y - headerRows
 			if row >= 0 && row < listLen {
 				c.Jump(row, listLen, height)
-				if msg.Button == tea.MouseButtonMiddle {
+				if mouse.Button == tea.MouseMiddle {
 					return MouseMiddleClick, row
 				}
 				return MouseClicked, row

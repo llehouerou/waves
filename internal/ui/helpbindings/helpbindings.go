@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
@@ -84,7 +84,7 @@ func (m *Model) Init() tea.Cmd {
 
 // Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
-	keyMsg, ok := msg.(tea.KeyMsg)
+	keyMsg, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
@@ -238,11 +238,11 @@ func (m Model) maxScroll() int {
 	return total - visible
 }
 
-// formatKeys formats key bindings for display, replacing " " with "[space]".
+// formatKeys formats key bindings for display, replacing "space" with "[space]".
 func formatKeys(keys []string) string {
 	formatted := make([]string, len(keys))
 	for i, k := range keys {
-		if k == " " {
+		if k == "space" {
 			formatted[i] = "[space]"
 		} else {
 			formatted[i] = k

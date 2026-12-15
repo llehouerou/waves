@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/render"
@@ -92,8 +92,8 @@ func (m Model) View() string {
 	content := header + "\n" + separator + "\n" + albumList
 
 	return styles.PanelStyle(m.IsFocused()).
-		Width(innerWidth).
-		Height(innerHeight).
+		Width(innerWidth + 2). // the border is part of the width
+		Height(innerHeight + 2).
 		Render(content)
 }
 

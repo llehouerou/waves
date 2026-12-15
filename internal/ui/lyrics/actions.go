@@ -1,7 +1,7 @@
 package lyrics
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/action"
@@ -16,7 +16,7 @@ func (a Close) ActionType() string { return "lyrics.close" }
 
 // Passthrough signals a key should be passed to the main handler.
 type Passthrough struct {
-	Key tea.KeyMsg
+	Key tea.KeyPressMsg
 }
 
 // ActionType implements action.Action.

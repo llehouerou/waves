@@ -1,30 +1,34 @@
 package styles
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"image/color"
+
+	"charm.land/lipgloss/v2"
+)
 
 // Theme defines the color palette and pre-built styles for the application.
 type Theme struct {
 	// Brand/accent colors
-	Primary   lipgloss.Color // Purple - focused items, active states
-	Secondary lipgloss.Color // Gold/orange - secondary accent
+	Primary   color.Color // Purple - focused items, active states
+	Secondary color.Color // Gold/orange - secondary accent
 
 	// Text hierarchy (most to least prominent)
-	FgBase   lipgloss.Color // Primary text (bright)
-	FgMuted  lipgloss.Color // Secondary text (dimmed)
-	FgSubtle lipgloss.Color // Tertiary text (very dim)
+	FgBase   color.Color // Primary text (bright)
+	FgMuted  color.Color // Secondary text (dimmed)
+	FgSubtle color.Color // Tertiary text (very dim)
 
 	// Backgrounds
-	BgBase   lipgloss.Color // Panel backgrounds
-	BgCursor lipgloss.Color // Cursor/selection highlight
+	BgBase   color.Color // Panel backgrounds
+	BgCursor color.Color // Cursor/selection highlight
 
 	// Borders
-	Border      lipgloss.Color // Unfocused panel borders
-	BorderFocus lipgloss.Color // Focused panel borders
+	Border      color.Color // Unfocused panel borders
+	BorderFocus color.Color // Focused panel borders
 
 	// Status colors
-	Success lipgloss.Color // Green - added, playing
-	Error   lipgloss.Color // Red - errors, removed
-	Warning lipgloss.Color // Yellow/orange - warnings
+	Success color.Color // Green - added, playing
+	Error   color.Color // Red - errors, removed
+	Warning color.Color // Yellow/orange - warnings
 
 	// HasExplicitBackground is true when the user explicitly set a background color.
 	// When false, the terminal's native background is used.

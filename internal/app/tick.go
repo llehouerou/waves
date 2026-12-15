@@ -1,7 +1,7 @@
 // internal/app/tick.go
 package app
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // ensureTickRunning starts a single 1s tick chain if none is alive.
 // It returns nil when a chain is already running, which is what prevents the

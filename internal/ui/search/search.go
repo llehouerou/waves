@@ -1,10 +1,11 @@
 package search
 
 import (
-	"unicode"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/llehouerou/waves/internal/ui"
 )
 
 // Func is a function that searches for items matching a query.
@@ -120,7 +121,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "esc":
 			return m, func() tea.Msg {
@@ -158,22 +159,23 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			}
 
 		default:
-			// Append all non-control runes. Iterating over Runes (rather than
-			// requiring exactly one) also handles multi-rune paste events.
-			added := false
-			for _, r := range msg.Runes {
-				if !unicode.IsControl(r) {
-					m.query += string(r)
-					added = true
-				}
-			}
-			if added {
-				m.cursor = 0
-				m.offset = 0
-				m.updateMatches()
-			}
+			m.typeText(msg.Text)
 		}
+
+	case tea.PasteMsg:
+		m.typeText(msg.Content)
 	}
 
 	return m, nil
+}
+
+// typeText adds what a key press or a paste types to the query.
+func (m *Model) typeText(s string) {
+	if s = ui.Printable(s); s == "" {
+		return
+	}
+	m.query += s
+	m.cursor = 0
+	m.offset = 0
+	m.updateMatches()
 }

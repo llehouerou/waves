@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/app/popupctl"
@@ -90,7 +90,7 @@ func TestExport_TheCoreRunsItAndTheTUIFollowsIt(t *testing.T) {
 	}
 
 	m = pumpUntilExport[core.ExportProgressed](t, m)
-	if view := testutil.StripANSI(m.View()); !strings.Contains(view, "Low - Trust → Backup") {
+	if view := testutil.StripANSI(m.View().Content); !strings.Contains(view, "Low - Trust → Backup") {
 		t.Errorf("the job bar does not show the export:\n%s", view)
 	}
 

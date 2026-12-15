@@ -1,7 +1,7 @@
 // Package handler provides a result type and chain function for key handlers.
 package handler
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // Result represents the outcome of a key handler.
 type Result struct {

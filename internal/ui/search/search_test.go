@@ -5,8 +5,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
@@ -401,7 +401,7 @@ func TestModel_Update_Escape(t *testing.T) {
 	m := New()
 	m.SetItems([]Item{testItem{filter: "test", display: "Test"}})
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	if cmd == nil {
 		t.Fatal("escape should return a command")
@@ -431,7 +431,7 @@ func TestModel_Update_Enter(t *testing.T) {
 	}
 	m.SetItems(items)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	if cmd == nil {
 		t.Fatal("enter should return a command")
@@ -476,37 +476,37 @@ func TestModel_Update_Navigation(t *testing.T) {
 	}
 
 	// Move down
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.cursor != 1 {
 		t.Errorf("after down, cursor = %d, want 1", m.cursor)
 	}
 
 	// Move down again
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.cursor != 2 {
 		t.Errorf("after second down, cursor = %d, want 2", m.cursor)
 	}
 
 	// Move down at end (should stay at 2)
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.cursor != 2 {
 		t.Errorf("after down at end, cursor = %d, want 2", m.cursor)
 	}
 
 	// Move up
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 1 {
 		t.Errorf("after up, cursor = %d, want 1", m.cursor)
 	}
 
 	// Move up to top
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 0 {
 		t.Errorf("after second up, cursor = %d, want 0", m.cursor)
 	}
 
 	// Move up at top (should stay at 0)
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 0 {
 		t.Errorf("after up at top, cursor = %d, want 0", m.cursor)
 	}
@@ -521,13 +521,13 @@ func TestModel_Update_Typing(t *testing.T) {
 	m.SetItems(items)
 
 	// Type 'a'
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'a', Text: string('a')})
 	if m.query != "a" {
 		t.Errorf("after typing 'a', query = %q, want \"a\"", m.query)
 	}
 
 	// Type 'p'
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'p', Text: string('p')})
 	if m.query != "ap" {
 		t.Errorf("after typing 'p', query = %q, want \"ap\"", m.query)
 	}
@@ -547,23 +547,23 @@ func TestModel_Update_Backspace(t *testing.T) {
 	m.SetItems(items)
 
 	// Type "app"
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}})
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'a', Text: string('a')})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'p', Text: string('p')})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'p', Text: string('p')})
 
 	if m.query != "app" {
 		t.Errorf("query = %q, want \"app\"", m.query)
 	}
 
 	// Backspace
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if m.query != "ap" {
 		t.Errorf("after backspace, query = %q, want \"ap\"", m.query)
 	}
 
 	// Backspace on empty query should be no-op
 	m.query = ""
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if m.query != "" {
 		t.Errorf("backspace on empty should be no-op, got %q", m.query)
 	}
@@ -579,7 +579,7 @@ func TestModel_Update_TypingCyrillic(t *testing.T) {
 
 	// Type "при" rune by rune.
 	for _, r := range "при" {
-		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m, _ = m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 
 	if m.query != "при" {
@@ -597,11 +597,11 @@ func TestModel_Update_BackspaceCyrillic(t *testing.T) {
 	m.SetItems([]Item{testItem{filter: "привет", display: "Привет"}})
 
 	for _, r := range "при" {
-		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m, _ = m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 
 	// Backspace should remove one whole rune, not one byte.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if m.query != "пр" {
 		t.Errorf("after backspace, query = %q, want %q", m.query, "пр")
 	}
@@ -612,7 +612,7 @@ func TestModel_Update_PasteMultiRune(t *testing.T) {
 	m.SetItems([]Item{testItem{filter: "привет", display: "Привет"}})
 
 	// A paste arrives as a single KeyRunes event carrying many runes.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("привет"), Paste: true})
+	m, _ = m.Update(tea.PasteMsg{Content: "привет"})
 
 	if m.query != "привет" {
 		t.Errorf("query = %q, want %q", m.query, "привет")
@@ -645,14 +645,14 @@ func TestModel_CursorResetOnQueryChange(t *testing.T) {
 	m.SetItems(items)
 
 	// Move cursor down
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.cursor != 2 {
 		t.Errorf("cursor = %d, want 2", m.cursor)
 	}
 
 	// Type something - cursor should reset
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'a', Text: string('a')})
 	if m.cursor != 0 {
 		t.Errorf("after typing, cursor = %d, want 0", m.cursor)
 	}
@@ -668,8 +668,8 @@ func TestModel_CursorBoundsOnFilterChange(t *testing.T) {
 	m.SetItems(items)
 
 	// Type something that filters to fewer items
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}})
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'b', Text: string('b')})
+	m, _ = m.Update(tea.KeyPressMsg{Code: 'a', Text: string('a')})
 
 	// Should only have banana
 	if len(m.matches) != 1 {

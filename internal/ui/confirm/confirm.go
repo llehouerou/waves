@@ -2,8 +2,8 @@
 package confirm
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
@@ -91,7 +91,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 		return m, nil
 	}
 
-	keyMsg, ok := msg.(tea.KeyMsg)
+	keyMsg, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
@@ -105,7 +105,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return m.handleYesNoKey(keyMsg)
 }
 
-func (m *Model) handleMultiOptionKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleMultiOptionKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "up", "k":
 		if m.selectedOption > 0 {
@@ -135,7 +135,7 @@ func (m *Model) handleMultiOptionKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleYesNoKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleYesNoKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "enter", "y", "Y":
 		m.active = false

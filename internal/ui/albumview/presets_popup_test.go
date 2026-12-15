@@ -3,8 +3,6 @@ package albumview
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/llehouerou/waves/internal/albumpreset"
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
@@ -205,7 +203,7 @@ func TestPresetsPopup_SavePreset(t *testing.T) {
 	h.SendKey("s") // Enter save mode
 	h.SendKey("M")
 	h.SendKey("y")
-	h.SendKey(" ")
+	h.SendKey("space")
 	h.SendKey("P")
 	h.SendKey("r")
 	h.SendKey("e")
@@ -263,8 +261,8 @@ func TestPresetsPopup_BackspaceInSaveMode(t *testing.T) {
 	h.SendKey("a")
 	h.SendKey("b")
 	h.SendKey("c")
-	h.SendSpecialKey(tea.KeyBackspace)
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
+	h.SendKey("backspace")
 	h.SendEnter()
 
 	act := getPresetsAction(t, h)

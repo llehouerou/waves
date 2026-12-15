@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
@@ -36,10 +36,10 @@ func TestQueueHistoryKeys_CtrlZUndoesAndCtrlYRedoes(t *testing.T) {
 	m.Core.Playback().RemoveTracks([]int{0})
 	assertQueue(t, m, "/b", "/c")
 
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyCtrlZ})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl})
 	assertQueue(t, m, "/a", "/b", "/c")
 
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyCtrlY})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl})
 	assertQueue(t, m, "/b", "/c")
 }
 
@@ -47,7 +47,7 @@ func TestQueueHistoryKeys_CtrlYWithNothingToRedoChangesNothing(t *testing.T) {
 	m := newIntegrationTestModel(t)
 	m.Core.Playback().AddTracks(core.Track{Path: "/a"}, core.Track{Path: "/b"})
 
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyCtrlY})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl})
 
 	assertQueue(t, m, "/a", "/b")
 }
@@ -86,10 +86,10 @@ func TestQueueHistoryKeys_KeepTheTrackPlayingCurrent(t *testing.T) {
 		}
 	}
 
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyCtrlZ})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl})
 	expectPlaying("Queue (3/3)")
 
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyCtrlY})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl})
 	expectPlaying("Queue (2/2)")
 }
 

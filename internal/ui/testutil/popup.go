@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
@@ -51,39 +51,34 @@ func (h *PopupHarness) SendMsg(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-// SendKey simulates a key press by creating a tea.KeyMsg.
+// SendKey simulates a press of key, named as Key names it.
 func (h *PopupHarness) SendKey(key string) tea.Cmd {
-	return h.SendMsg(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
-}
-
-// SendSpecialKey sends a special key (enter, escape, tab, etc.).
-func (h *PopupHarness) SendSpecialKey(keyType tea.KeyType) tea.Cmd {
-	return h.SendMsg(tea.KeyMsg{Type: keyType})
+	return h.SendMsg(Key(key))
 }
 
 // SendEnter sends the enter key.
 func (h *PopupHarness) SendEnter() tea.Cmd {
-	return h.SendSpecialKey(tea.KeyEnter)
+	return h.SendKey("enter")
 }
 
 // SendEscape sends the escape key.
 func (h *PopupHarness) SendEscape() tea.Cmd {
-	return h.SendSpecialKey(tea.KeyEscape)
+	return h.SendKey("esc")
 }
 
 // SendUp sends the up arrow key.
 func (h *PopupHarness) SendUp() tea.Cmd {
-	return h.SendSpecialKey(tea.KeyUp)
+	return h.SendKey("up")
 }
 
 // SendDown sends the down arrow key.
 func (h *PopupHarness) SendDown() tea.Cmd {
-	return h.SendSpecialKey(tea.KeyDown)
+	return h.SendKey("down")
 }
 
 // SendTab sends the tab key.
 func (h *PopupHarness) SendTab() tea.Cmd {
-	return h.SendSpecialKey(tea.KeyTab)
+	return h.SendKey("tab")
 }
 
 // Commands returns all commands collected since creation or last ClearCommands.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
@@ -217,7 +217,7 @@ func TestRetag_TheFilterStaysOnAcrossASearch(t *testing.T) {
 	h.SendKey("a")
 
 	h.SendKey("/")
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 	h.SendKey("low")
 	settle(t, h, h.SendEnter())
 
@@ -236,7 +236,7 @@ func TestRetag_TheFilterStaysOnAcrossTheReleasesOfAGroup(t *testing.T) {
 	if m.state != StateReleaseResults {
 		t.Fatalf("state = %d, want the releases of the group", m.state)
 	}
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
 
 	assertListed(t, h, mixedRows[4])
 	assertView(t, h, "[a] Albums only: on")
@@ -254,14 +254,14 @@ func TestRetag_APopupOpensWithTheFilterOff(t *testing.T) {
 func TestRetag_ATypedInTheSearchGoesInTheQuery(t *testing.T) {
 	h, m := listingPopup(t, mixedGroups()...)
 	h.SendKey("/")
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 
 	h.SendKey("a")
 
 	if got := m.searchInput.Value(); got != "a" {
 		t.Errorf("query = %q, want %q", got, "a")
 	}
-	h.SendSpecialKey(tea.KeyEsc)
+	h.SendKey("esc")
 	assertListed(t, h, mixedRows...)
 	assertView(t, h, "[a] Albums only: off")
 }
@@ -274,7 +274,7 @@ func TestRetag_TheStudioAlbumAmongTheGroupsNamedAsTheAlbumIsSelected(t *testing.
 	assertListsReleasesOfTrust(t, m, cmd)
 
 	settle(t, h, cmd) // the releases of the album
-	h.SendSpecialKey(tea.KeyBackspace)
+	h.SendKey("backspace")
 	assertListed(t, h,
 		"Low - Trust (2003) [Single]",
 		"Low - Trust (2002) [Album]",

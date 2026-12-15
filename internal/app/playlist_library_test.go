@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/playlistnav"
 )
@@ -53,7 +53,7 @@ func seedPlaylistOfAlbum(t *testing.T, db *sql.DB, source string) {
 // cursor on its second track.
 func openPlaylistP(t *testing.T, m Model) Model {
 	t.Helper()
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF3})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF3})
 	m, _ = updateModel(t, m, keyMsg("j"))
 	m, _ = updateModel(t, m, keyMsg("l"))
 	m, _ = updateModel(t, m, keyMsg("j"))
@@ -140,7 +140,7 @@ func TestLibraryDelete_ReloadsThePlaylistsSoDRemovesTheTrackUnderTheCursor(t *te
 			m = openPlaylistP(t, m)
 
 			// Delete Album Track 1 from the Library view.
-			m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF1})
+			m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF1})
 			m, _ = updateModel(t, m, keyMsg("l"))
 			m, _ = updateModel(t, m, keyMsg("l"))
 			m, _ = updateModel(t, m, keyMsg("d"))
@@ -167,7 +167,7 @@ func TestLibraryDelete_ReloadsThePlaylistsSoDRemovesTheTrackUnderTheCursor(t *te
 			}
 
 			// d removes the track on the row it is pressed on, not the next one.
-			m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF3})
+			m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF3})
 			if tc.up {
 				m, _ = updateModel(t, m, keyMsg("k"))
 			}
@@ -188,7 +188,7 @@ func TestLibrarySourceRemoval_ReloadsThePlaylists(t *testing.T) {
 	m = openPlaylistP(t, m)
 
 	// Remove the source from the library sources popup, over the Library view.
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF1})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF1})
 	m, _ = updateModel(t, m, keyMsg("f"))
 	m, _ = updateModel(t, m, keyMsg("p"))
 	m, cmd := updateModel(t, m, keyMsg("d"))
@@ -211,7 +211,7 @@ func TestLibraryScan_ReloadsThePlaylists(t *testing.T) {
 	m := newLibraryTestModel(t, func(db *sql.DB) { seedPlaylistOfAlbum(t, db, source) })
 	m = openPlaylistP(t, m)
 
-	m, _ = updateModel(t, m, tea.KeyMsg{Type: tea.KeyF1})
+	m, _ = updateModel(t, m, tea.KeyPressMsg{Code: tea.KeyF1})
 	m, _ = updateModel(t, m, keyMsg("f"))
 	m, _ = updateModel(t, m, keyMsg("r"))
 	m = pumpUntil[LibraryScanCompleteMsg](t, m)

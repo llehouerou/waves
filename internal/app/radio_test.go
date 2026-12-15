@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/icons"
@@ -129,7 +129,7 @@ func TestRadio_RestoredWithNoLastfmConfigIsToldOnceTheUIShows(t *testing.T) {
 					t.Fatalf("loading state = %v, want done", s.m.loadingState)
 				}
 
-				view := testutil.StripANSI(s.m.View())
+				view := testutil.StripANSI(s.m.View().Content)
 				if !testutil.ContainsLine(view, radioOffLine) {
 					t.Fatalf("the view does not say radio mode was turned off:\n%s", view)
 				}
@@ -141,11 +141,11 @@ func TestRadio_RestoredWithNoLastfmConfigIsToldOnceTheUIShows(t *testing.T) {
 				}
 
 				s.deliver(NotificationDuration - 10*time.Millisecond)
-				if !strings.Contains(testutil.StripANSI(s.m.View()), radioOffLine) {
+				if !strings.Contains(testutil.StripANSI(s.m.View().Content), radioOffLine) {
 					t.Fatal("the message is cleared before NotificationDuration")
 				}
 				s.deliver(20 * time.Millisecond)
-				if view := testutil.StripANSI(s.m.View()); strings.Contains(view, radioOffLine) {
+				if view := testutil.StripANSI(s.m.View().Content); strings.Contains(view, radioOffLine) {
 					t.Fatalf("the message is still there after NotificationDuration:\n%s", view)
 				}
 
@@ -160,7 +160,7 @@ func TestRadio_RestoredWithNoLastfmConfigIsToldOnceTheUIShows(t *testing.T) {
 					t.Fatalf("play: %v", err)
 				}
 				s.deliver(100 * time.Millisecond)
-				view = testutil.StripANSI(s.m.View())
+				view = testutil.StripANSI(s.m.View().Content)
 				if !strings.Contains(view, icons.Play()) {
 					t.Fatalf("no player bar on screen:\n%s", view)
 				}

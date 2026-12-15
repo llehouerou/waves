@@ -2,7 +2,7 @@
 package app
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/handler"
 	"github.com/llehouerou/waves/internal/app/navctl"
@@ -15,7 +15,7 @@ import (
 )
 
 // keyForBrowserRight is a synthetic key message used to move the browser column right.
-var keyForBrowserRight = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}}
+var keyForBrowserRight = tea.KeyPressMsg{Code: 'l', Text: "l"}
 
 // handleNavigatorActionKeys handles enter, a, /, ctrl+a.
 func (m *Model) handleNavigatorActionKeys(key string) handler.Result {

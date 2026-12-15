@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/icons"
 	"github.com/llehouerou/waves/internal/ui"
@@ -21,11 +21,24 @@ const AlbumArtWidth = 8
 // AlbumArtHeight is the height of album art in the expanded view (in terminal lines).
 const AlbumArtHeight = 4
 
+// ShowsAlbumArt reports whether the bar Render draws for s at width leaves the
+// box for the cover: AlbumArtWidth×AlbumArtHeight blank cells just inside its
+// top-left border and padding.
+func ShowsAlbumArt(s State, width int) bool {
+	return (s.Playing || s.Paused) && s.DisplayMode == ModeExpanded && s.HasAlbumArt && !tooNarrowForExpanded(width)
+}
+
+// tooNarrowForExpanded reports whether width leaves too little room inside the
+// border (2) and padding (4) for the expanded bar, which then falls back to
+// the compact one.
+func tooNarrowForExpanded(width int) bool {
+	return max(width-6, 0) < ui.MinExpandedWidth
+}
+
 // RenderExpanded renders the expanded player view with detailed metadata.
 func RenderExpanded(s State, width int) string {
-	// Account for border (2) and padding (4)
 	innerWidth := max(width-6, 0)
-	if innerWidth < ui.MinExpandedWidth {
+	if tooNarrowForExpanded(width) {
 		// Too narrow, fall back to compact
 		return renderCompact(s, width)
 	}
@@ -140,13 +153,15 @@ func RenderExpanded(s State, width int) string {
 
 	// Combine album art and text content
 	var content string
-	if s.HasAlbumArt && s.AlbumArtPlaceholder != "" {
-		content = lipgloss.JoinHorizontal(lipgloss.Top, s.AlbumArtPlaceholder, render.EmptyLine(2), textContent)
+	if s.HasAlbumArt {
+		// Blank cells the cover is drawn over
+		placeholder := strings.Repeat(render.EmptyLine(AlbumArtWidth)+"\n", AlbumArtHeight-1) + render.EmptyLine(AlbumArtWidth)
+		content = lipgloss.JoinHorizontal(lipgloss.Top, placeholder, render.EmptyLine(2), textContent)
 	} else {
 		content = textContent
 	}
 
-	return expandedBarStyle().Width(width - 2).Render(content)
+	return expandedBarStyle().Width(width).Render(content)
 }
 
 // renderRow creates a row with left and right aligned content.

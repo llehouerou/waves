@@ -5,7 +5,7 @@
 // This package provides reusable infrastructure for such workflows.
 package statepopup
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // Phase represents a step in a multi-phase popup workflow.
 // Each phase handles its own state, key input, and rendering.

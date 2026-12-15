@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/icons"
 	"github.com/llehouerou/waves/internal/ui/render"
@@ -64,7 +64,7 @@ func (m Model) renderBorderedColumn(title string, lines []string, width int, act
 	style := t.BaseStyle().
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(borderColor).
-		Width(width)
+		Width(width + 2) // the border is part of the width
 	if t.HasExplicitBackground {
 		style = style.BorderBackground(t.BgBase)
 	}

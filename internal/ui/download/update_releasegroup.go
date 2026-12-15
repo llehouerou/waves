@@ -3,7 +3,7 @@ package download
 import (
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
@@ -12,7 +12,7 @@ import (
 )
 
 // handleReleaseGroupPhaseKey handles keyboard input in the release group phase.
-func (m *Model) handleReleaseGroupPhaseKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleReleaseGroupPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case keyEnter:
 		cmd := m.handleReleaseGroupEnter()

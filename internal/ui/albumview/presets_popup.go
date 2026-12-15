@@ -2,13 +2,13 @@ package albumview
 
 import (
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/albumpreset"
+	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/styles"
 )
@@ -108,7 +108,14 @@ func (p *PresetsPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 		return p, nil
 	}
 
-	keyMsg, ok := msg.(tea.KeyMsg)
+	if paste, ok := msg.(tea.PasteMsg); ok {
+		if p.mode == PresetModeSave {
+			p.input += ui.Printable(paste.Content)
+		}
+		return p, nil
+	}
+
+	keyMsg, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return p, nil
 	}
@@ -120,7 +127,7 @@ func (p *PresetsPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return p.handleListMode(keyMsg)
 }
 
-func (p *PresetsPopup) handleListMode(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (p *PresetsPopup) handleListMode(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case keyUp, "k":
 		if p.cursor > 0 {
@@ -159,7 +166,7 @@ func (p *PresetsPopup) handleListMode(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 	return p, nil
 }
 
-func (p *PresetsPopup) handleSaveMode(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (p *PresetsPopup) handleSaveMode(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case keyEnter:
 		if p.input != "" {
@@ -179,13 +186,7 @@ func (p *PresetsPopup) handleSaveMode(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 			p.input = p.input[:len(p.input)-size]
 		}
 	default:
-		// Append all non-control runes. Iterating over Runes (rather than
-		// requiring exactly one) also handles multi-rune paste events.
-		for _, r := range msg.Runes {
-			if !unicode.IsControl(r) {
-				p.input += string(r)
-			}
-		}
+		p.input += ui.Printable(msg.Text)
 	}
 	return p, nil
 }

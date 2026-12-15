@@ -4,7 +4,7 @@ package headerbar
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui/render"
 	"github.com/llehouerou/waves/internal/ui/styles"
@@ -100,7 +100,7 @@ func Render(currentMode string, width int, showDownloads bool, librarySubMode Li
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(t.Border).
 		Padding(0, horizontalPadding).
-		Width(innerWidth)
+		Width(width)
 	if t.HasExplicitBackground {
 		borderStyle = borderStyle.BorderBackground(t.BgBase)
 	}

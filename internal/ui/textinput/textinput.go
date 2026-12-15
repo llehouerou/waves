@@ -2,11 +2,10 @@
 package textinput
 
 import (
-	"unicode"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
@@ -65,7 +64,11 @@ func (m *Model) Init() tea.Cmd {
 
 // Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
-	if msg, ok := msg.(tea.KeyMsg); ok {
+	switch msg := msg.(type) {
+	case tea.PasteMsg:
+		m.text += ui.Printable(msg.Content)
+
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "esc":
 			ctx := m.context
@@ -87,13 +90,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 			}
 
 		default:
-			// Append all non-control runes. Iterating over Runes (rather than
-			// requiring exactly one) also handles multi-rune paste events.
-			for _, r := range msg.Runes {
-				if !unicode.IsControl(r) {
-					m.text += string(r)
-				}
-			}
+			m.text += ui.Printable(msg.Text)
 		}
 	}
 

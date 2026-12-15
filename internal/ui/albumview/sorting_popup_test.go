@@ -3,7 +3,7 @@ package albumview
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
@@ -59,7 +59,7 @@ func TestSortingPopup_NavigateDown(t *testing.T) {
 	h.SendDown()
 
 	// Select current field and verify cursor moved
-	h.SendKey(" ") // Toggle selection at cursor position 2
+	h.SendKey("space") // Toggle selection at cursor position 2
 	h.SendEnter()
 
 	result := getSortingApplied(t, h)
@@ -81,7 +81,7 @@ func TestSortingPopup_NavigateWithJK(t *testing.T) {
 	h.SendKey("j") // -> 3
 	h.SendKey("k") // -> 2
 
-	h.SendKey(" ") // Toggle at position 2
+	h.SendKey("space") // Toggle at position 2
 	h.SendEnter()
 
 	result := getSortingApplied(t, h)
@@ -97,7 +97,7 @@ func TestSortingPopup_NavigationBounds(t *testing.T) {
 	h.SendUp()
 	h.SendUp()
 
-	h.SendKey(" ") // Should still be at position 0
+	h.SendKey("space") // Should still be at position 0
 	h.SendEnter()
 
 	result := getSortingApplied(t, h)
@@ -112,11 +112,11 @@ func TestSortingPopup_ToggleSelection(t *testing.T) {
 	h := newTestSortingPopup(nil)
 
 	// Select first field
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	// Move down and select another
 	h.SendDown()
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	h.SendEnter()
 
@@ -140,7 +140,7 @@ func TestSortingPopup_DeselectField(t *testing.T) {
 	h := newTestSortingPopup(initial)
 
 	// Deselect the first field (cursor starts at 0)
-	h.SendKey(" ")
+	h.SendKey("space")
 
 	h.SendEnter()
 
@@ -158,7 +158,7 @@ func TestSortingPopup_DeselectField(t *testing.T) {
 func TestSortingPopup_DefaultOrderIsDesc(t *testing.T) {
 	h := newTestSortingPopup(nil)
 
-	h.SendKey(" ") // Select first field
+	h.SendKey("space") // Select first field
 	h.SendEnter()
 
 	result := getSortingApplied(t, h)
@@ -196,8 +196,8 @@ func TestSortingPopup_ChangeToDesc(t *testing.T) {
 func TestSortingPopup_OrderChangeOnlyIfSelected(t *testing.T) {
 	h := newTestSortingPopup(nil) // Nothing selected
 
-	h.SendKey("a") // Should do nothing since field not selected
-	h.SendKey(" ") // Now select it
+	h.SendKey("a")     // Should do nothing since field not selected
+	h.SendKey("space") // Now select it
 	h.SendEnter()
 
 	result := getSortingApplied(t, h)
@@ -220,7 +220,7 @@ func TestSortingPopup_ReorderUp(t *testing.T) {
 	h.SendDown()
 
 	// Move it up with K
-	h.SendMsg(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("K")})
+	h.SendMsg(tea.KeyPressMsg{Code: tea.KeyExtended, Text: "K"})
 
 	h.SendEnter()
 
@@ -246,7 +246,7 @@ func TestSortingPopup_ReorderDown(t *testing.T) {
 
 	// Cursor is at first field (OriginalDate at position 0)
 	// Move it down with J
-	h.SendMsg(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("J")})
+	h.SendMsg(tea.KeyPressMsg{Code: tea.KeyExtended, Text: "J"})
 
 	h.SendEnter()
 
@@ -267,10 +267,10 @@ func TestSortingPopup_Cancel(t *testing.T) {
 	h := newTestSortingPopup(initial)
 
 	// Make some changes
-	h.SendKey(" ") // Deselect
-	h.SendDown()   // Move down
-	h.SendKey(" ") // Select different field
-	h.SendEscape() // Cancel
+	h.SendKey("space") // Deselect
+	h.SendDown()       // Move down
+	h.SendKey("space") // Select different field
+	h.SendEscape()     // Cancel
 
 	assertCanceled(t, h)
 }
@@ -355,7 +355,7 @@ func TestSortingPopup_InactiveIgnoresInput(t *testing.T) {
 	h := testutil.NewPopupHarness(p)
 	h.ClearCommands()
 
-	h.SendKey(" ")
+	h.SendKey("space")
 	h.SendEnter()
 
 	if len(h.Commands()) != 0 {

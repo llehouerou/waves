@@ -2,7 +2,7 @@
 package app
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/errmsg"
 	"github.com/llehouerou/waves/internal/ui/playerbar"
@@ -114,9 +114,6 @@ func (m *Model) TogglePlayerDisplayMode() tea.Cmd {
 
 func (m *Model) switchToCompactMode() {
 	m.Layout.SetPlayerDisplayMode(playerbar.ModeCompact)
-	if m.AlbumArt != nil {
-		m.albumArtPendingTransmit = m.AlbumArt.Clear()
-	}
 }
 
 // switchToExpandedMode shows the expanded player, returning a command to load
@@ -127,9 +124,5 @@ func (m *Model) switchToExpandedMode() tea.Cmd {
 		return nil
 	}
 	m.Layout.SetPlayerDisplayMode(playerbar.ModeExpanded)
-	if m.AlbumArt == nil {
-		return nil
-	}
-	m.AlbumArt.InvalidateCache()
 	return m.albumArtCmdIfNeeded()
 }

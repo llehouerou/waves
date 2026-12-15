@@ -1,8 +1,8 @@
 package download
 
 import (
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
@@ -20,7 +20,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	wasInSearch := m.state == StateSearch
 
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		newModel, cmd := m.handleKey(msg)
 		if cmd != nil {
 			cmds = append(cmds, cmd)
@@ -29,6 +29,10 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 			return newModel, tea.Batch(cmds...)
 		}
 
+	case tea.PasteMsg:
+		if m.state.IsReleasesPhase() && m.relSearching {
+			m.typeReleasesQuery(msg.Content)
+		}
 	case mbworkflow.ArtistSearchResultMsg:
 		return m.handleArtistSearchResult(msg)
 
@@ -73,7 +77,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 }
 
 // handleKey processes keyboard input and routes to phase-specific handlers.
-func (m *Model) handleKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	// Esc always closes the popup, except while typing a releases search
 	if msg.String() == "esc" {
 		if m.state.IsReleasesPhase() && (m.relSearching || m.relQuery != "") {

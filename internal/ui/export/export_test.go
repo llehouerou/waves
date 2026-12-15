@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/action"
@@ -371,7 +371,7 @@ func TestExport_ToggleFLACConversion(t *testing.T) {
 	}, "Test Album")
 
 	initialConvert := m.convertFLAC
-	h.SendKey(" ") // Toggle
+	h.SendKey("space") // Toggle
 
 	if m.convertFLAC == initialConvert {
 		t.Error("convertFLAC should toggle")
@@ -390,8 +390,8 @@ func TestExport_EnterAsksForTheExportEvenToATargetSeenNotConnected(t *testing.T)
 	}
 	m.SetTracks([]core.ExportTrack{{SrcPath: "/music/track.flac", Extension: ".flac"}}, "Test Album")
 
-	h.SendDown()   // Phone
-	h.SendKey(" ") // convert the FLAC
+	h.SendDown()       // Phone
+	h.SendKey("space") // convert the FLAC
 	h.SendEnter()
 
 	start, ok := getExportAction(t, h).(StartExport)
@@ -891,7 +891,7 @@ func deviceSavingPopup(t *testing.T) (*testutil.PopupHarness, *Model, tea.Cmd) {
 	t.Helper()
 	h, m := newTargetPopup(t)
 	h.ExecuteAndSend(pickDevice(t, h, m, 0))
-	h.SendKey(" ") // the root of X
+	h.SendKey("space") // the root of X
 	save := h.SendEnter()
 	if m.state != StateNewTargetConfig || save == nil {
 		t.Fatalf("state = %d, want the target saving", m.state)
@@ -951,7 +951,7 @@ func TestExport_BackAndForthWhileSavingSavesTheTargetOnce(t *testing.T) {
 	t.Run("device", func(t *testing.T) {
 		h, m, save := deviceSavingPopup(t)
 		h.SendEscape()
-		h.SendKey(" ")
+		h.SendKey("space")
 		if m.state != StateNewTargetConfig {
 			t.Fatalf("state = %d, want the last screen again", m.state)
 		}
@@ -991,7 +991,7 @@ func TestExport_ASecondNewTargetIsSaved(t *testing.T) {
 	h.SendDown()  // "New target"
 	h.SendEnter() // the device list
 	h.ExecuteAndSend(pickDevice(t, h, m, 1))
-	h.SendKey(" ") // the root of Y
+	h.SendKey("space") // the root of Y
 	second := h.SendEnter()
 	if second == nil {
 		t.Fatal("Enter on the second new target asks nothing")
@@ -1017,7 +1017,7 @@ func TestExport_DropsTheSaveOfAClosedPopup(t *testing.T) {
 			t.Helper()
 			h, m := newTargetPopup(t)
 			h.ExecuteAndSend(pickDevice(t, h, m, 0))
-			h.SendKey(" ")
+			h.SendKey("space")
 			return h, m
 		},
 	}
@@ -1120,7 +1120,7 @@ func TestExport_DropsAListingAskedBeforeTheFolderWasPicked(t *testing.T) {
 		t.Fatal(err)
 	}
 	listing := testutil.ExecuteCmd(h.SendEnter()) // into Alpha, gone
-	h.SendKey(" ")
+	h.SendKey("space")
 	if m.state != StateNewTargetConfig {
 		t.Fatalf("state = %d, want the folder structure", m.state)
 	}
@@ -1168,7 +1168,7 @@ func TestExport_ARenamedTargetKeepsTheCursor(t *testing.T) {
 	h.SendDown() // Phone
 	h.SendKey("r")
 	for range len("Phone") {
-		h.SendSpecialKey(tea.KeyBackspace)
+		h.SendKey("backspace")
 	}
 	h.SendKey("Archive")
 	h.SendEnter()

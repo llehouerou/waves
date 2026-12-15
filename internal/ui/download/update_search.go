@@ -3,14 +3,14 @@ package download
 import (
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
 
 // handleSearchPhaseKey handles keyboard input in the search phase.
-func (m *Model) handleSearchPhaseKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleSearchPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	// In StateSearch, only handle Enter - let other keys go to textinput
 	if m.state == StateSearch {
 		if msg.String() == keyEnter {

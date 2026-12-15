@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/action"
@@ -360,7 +360,7 @@ func previewingReleaseOn(t *testing.T, mb fakeMB) (*testutil.PopupHarness, *Mode
 // listReleases goes back from the tag preview to the releases of the group.
 func listReleases(t *testing.T, h *testutil.PopupHarness, m *Model) {
 	t.Helper()
-	h.ExecuteAndSend(h.SendSpecialKey(tea.KeyBackspace)) // the releases of the group
+	h.ExecuteAndSend(h.SendKey("backspace")) // the releases of the group
 	if m.state != StateReleaseResults {
 		t.Fatalf("state = %d, want the releases of the group", m.state)
 	}
@@ -741,7 +741,7 @@ func TestRetag_AReleaseOfTheGroupTheTagsNameIsTaggedWithItsReleaseGroup(t *testi
 func TestRetag_AnotherReleaseOfTheGroupPickedBackFromThePreviewIsTaggedWithItsReleaseGroup(t *testing.T) {
 	h, m, lib := previewingPopup(t)
 
-	h.ExecuteAndSend(h.SendSpecialKey(tea.KeyBackspace)) // the releases of the group
+	h.ExecuteAndSend(h.SendKey("backspace")) // the releases of the group
 	if m.state != StateReleaseResults {
 		t.Fatalf("state = %d, want the releases of the group", m.state)
 	}
@@ -811,7 +811,7 @@ func TestRetag_AReleaseOfTheGroupPickedFromATypedSearchIsTaggedWithItsReleaseGro
 	}
 
 	h.SendKey("/")
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 	h.SendKey("low trust")
 	_, cmd = h.ExecuteAndSend(h.SendEnter()) // the search, then nothing: the group is not the album's name
 	if cmd != nil || m.state != StateReleaseGroupResults {
@@ -978,8 +978,8 @@ func TestRetag_TheFirstReleaseOfAListTheTagsNameIsLoadedUnderItsID(t *testing.T)
 		t.Errorf("tag preview: %q, want the files' release; other to become release", line)
 	}
 
-	h.ExecuteAndSend(h.SendSpecialKey(tea.KeyBackspace)) // the releases of the group
-	h.SendSpecialKey(tea.KeyBackspace)                   // the release groups, and how they were found
+	h.ExecuteAndSend(h.SendKey("backspace")) // the releases of the group
+	h.SendKey("backspace")                   // the release groups, and how they were found
 	if m.state != StateReleaseGroupResults {
 		t.Fatalf("state = %d, want the release groups", m.state)
 	}
@@ -1007,7 +1007,7 @@ func TestRetag_TheReleasesOfTheFirstGroupOfAListTheTagsNameAreListedUnderItsID(t
 	if m.state != StateReleaseResults || len(m.releases) != 2 {
 		t.Fatalf("state = %d with %d releases, want the two releases of the group", m.state, len(m.releases))
 	}
-	h.SendSpecialKey(tea.KeyBackspace) // the release groups, and how they were found
+	h.SendKey("backspace") // the release groups, and how they were found
 	assertView(t, h, "Release Group ID: rg", "Method: Found release group ID in tags")
 	assertNotShown(t, h, "rg; rg2")
 	assertNotShown(t, h, "Release ID:")
@@ -1136,8 +1136,8 @@ func TestRetag_SetSizeLeavesAMarginToTheSearchInput(t *testing.T) {
 
 	m.SetSize(100, 50)
 
-	if m.Width() != 100 || m.Height() != 50 || m.searchInput.Width != 96 {
-		t.Errorf("size = %dx%d, search input %d; want 100x50 and 96", m.Width(), m.Height(), m.searchInput.Width)
+	if m.Width() != 100 || m.Height() != 50 || m.searchInput.Width() != 96 {
+		t.Errorf("size = %dx%d, search input %d; want 100x50 and 96", m.Width(), m.Height(), m.searchInput.Width())
 	}
 }
 
@@ -1152,7 +1152,7 @@ func TestRetag_ReleaseGroupSearchRendersAtAnyWidthWithoutPanicking(t *testing.T)
 		t.Fatalf("state = %d, want the release groups found", m.state)
 	}
 	h.SendKey("/")
-	h.SendSpecialKey(tea.KeyCtrlU)
+	h.SendKey("ctrl+u")
 	if m.searchInput.Value() != "" || !m.searchInput.Focused() {
 		t.Fatalf("search input %q, focused %v; want it open and empty", m.searchInput.Value(), m.searchInput.Focused())
 	}
@@ -1195,7 +1195,7 @@ func closedPopupsResults(t *testing.T) map[string]tea.Msg {
 
 		h, m, _ := previewingPopup(t)
 		m.mbClient = mb
-		results[key("releases")] = testutil.ExecuteCmd(h.SendSpecialKey(tea.KeyBackspace))
+		results[key("releases")] = testutil.ExecuteCmd(h.SendKey("backspace"))
 		h.SendEscape()
 
 		h, m, _ = previewingPopup(t)
@@ -1315,7 +1315,7 @@ func TestRetag_WaitingForTheDetailsOfOneReleaseDropsThoseOfAnother(t *testing.T)
 
 func TestRetag_WaitingForTheReleasesOfOneGroupDropsEveryOtherResult(t *testing.T) {
 	h, m, _ := previewingPopup(t)
-	own := h.SendSpecialKey(tea.KeyBackspace) // the releases of the group
+	own := h.SendKey("backspace") // the releases of the group
 	if m.state != StateReleaseLoading || own == nil {
 		t.Fatalf("state = %d, want the releases of the group loading", m.state)
 	}

@@ -45,9 +45,11 @@ Autonomous agents (no human at the keyboard) follow "Autonomous Runs" below inst
 
 Bubble Tea models are plain values, so the TUI is tested without a terminal:
 
-- Build the model, feed `tea.KeyMsg` or domain messages to `Update()`, then assert
-  on the returned model, on the returned `tea.Cmd` (call it to get its message),
-  and on `View()` passed through `testutil.StripANSI`.
+- Build the model, feed key presses (`testutil.Key("ctrl+d")`, a `tea.KeyPressMsg`)
+  or domain messages to `Update()`, then assert on the returned model, on the
+  returned `tea.Cmd` (call it to get its message), and on `View()` passed through
+  `testutil.StripANSI` (the root model's `View().Content`; the album art is in
+  `View().Images`).
   Root model: `internal/app/integration_test.go` (`newIntegrationTestModel`, `keyMsg`).
   Popups: `testutil.PopupHarness` in `internal/ui/testutil`.
   The test helpers build started models; the loading screen, before the initialization

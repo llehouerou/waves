@@ -9,7 +9,7 @@ package request
 import (
 	"sync/atomic"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // ID names one request. Only Pending.Ask hands one out: the zero ID is no

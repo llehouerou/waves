@@ -3,7 +3,7 @@ package search
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/render"
@@ -157,7 +157,7 @@ func (m Model) View() string {
 	content := inputLine + "\n" + separator + "\n" + strings.Join(resultLines, "\n")
 
 	// Style the popup with border
-	box := popupStyle().Width(innerW).Render(content)
+	box := popupStyle().Width(innerW + 2).Render(content) // the border is part of the width
 
 	// Center in terminal
 	return popup.Center(box, m.width, m.height)

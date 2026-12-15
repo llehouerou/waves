@@ -1,64 +1,75 @@
-// Package albumart provides terminal-based album cover rendering using Kitty or Sixel graphics protocols.
+// Package albumart loads the cover of the track playing, sized for the box the
+// player bar shows it in. Bubble Tea draws it, with the best image protocol
+// the terminal supports (tea.Image).
 package albumart
 
 import (
 	"bytes"
-	"fmt"
 	"image"
 	_ "image/jpeg" // JPEG decoder for album art
 	"image/png"
-	"strings"
+	"os"
 	"sync"
-	"sync/atomic"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/nfnt/resize"
 
 	"github.com/llehouerou/waves/internal/tags"
 )
 
-// Global image ID counter
-var nextImageID uint32
+// The cell size in pixels Bubble Tea assumes until the terminal reports it.
+const (
+	defaultCellWidth  = 10
+	defaultCellHeight = 20
+)
 
-func getNextImageID() uint32 {
-	return atomic.AddUint32(&nextImageID, 1)
+// Protocol returns how WAVES_IMAGE_PROTOCOL asks for covers to be drawn:
+// "kitty", "sixel", "iterm2" or "blocks" (unicode half blocks). Unset, or set
+// to anything else, Bubble Tea detects what the terminal supports.
+func Protocol() tea.ImageProtocol {
+	switch os.Getenv("WAVES_IMAGE_PROTOCOL") {
+	case "kitty":
+		return tea.ImageProtocolKitty
+	case "sixel":
+		return tea.ImageProtocolSixel
+	case "iterm2":
+		return tea.ImageProtocolITerm2
+	case "blocks":
+		return tea.ImageProtocolHalfBlocks
+	default:
+		return tea.ImageProtocolAuto
+	}
 }
 
-// Renderer handles album cover rendering with a terminal image protocol.
+// Disabled reports whether WAVES_IMAGE_PROTOCOL=none turns covers off.
+func Disabled() bool {
+	return os.Getenv("WAVES_IMAGE_PROTOCOL") == "none"
+}
+
+// Renderer holds the cover of the track playing.
 type Renderer struct {
 	mu sync.RWMutex
 
-	// Protocol used for image display
-	protocol ImageProtocol
+	currentPath string
+	cover       image.Image // nil when the track has no cover
+	loaded      bool        // the cover of currentPath is loaded at the current size
 
-	// Current image state
-	currentPath    string
-	currentImageID uint32
-	transmitted    bool
-
-	// Images replaced but not yet removed from the terminal
-	stale []uint32
-
-	// Cached transmission command (sent once per track)
-	transmitCmd string
-
-	// Image dimensions in cells
-	width  int
-	height int
+	// The box in cells, and the size of a cell in pixels: the cover is
+	// resized to fill the box at the terminal's resolution.
+	width, height int
+	cellW, cellH  int
 
 	// Disk cache for resized images
 	cache *Cache
 }
 
-// New creates a new album art renderer with the given protocol and disk caching.
-func New(protocol ImageProtocol) *Renderer {
+// New creates a renderer with its disk cache.
+func New() *Renderer {
 	cache, _ := NewCache("") // Ignore error, cache is optional
-	return &Renderer{
-		protocol: protocol,
-		cache:    cache,
-	}
+	return &Renderer{cellW: defaultCellWidth, cellH: defaultCellHeight, cache: cache}
 }
 
-// SetSize sets the display dimensions in terminal cells.
+// SetSize sets the size of the box in terminal cells.
 func (r *Renderer) SetSize(width, height int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -66,7 +77,23 @@ func (r *Renderer) SetSize(width, height int) {
 	if r.width != width || r.height != height {
 		r.width = width
 		r.height = height
-		r.transmitted = false // Need to re-transmit at new size
+		r.loaded = false // Need to load again at the new size
+	}
+}
+
+// SetCellSize sets the size of a terminal cell in pixels, as the terminal
+// reports it (tea.ImageSupportMsg).
+func (r *Renderer) SetCellSize(width, height int) {
+	if width <= 0 || height <= 0 {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.cellW != width || r.cellH != height {
+		r.cellW = width
+		r.cellH = height
+		r.loaded = false // Need to load again at the new size
 	}
 }
 
@@ -78,30 +105,32 @@ func (r *Renderer) NeedsLoad(trackPath string) bool {
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return r.currentPath != trackPath || !r.transmitted
+	return r.currentPath != trackPath || !r.loaded
 }
 
-// LoadTrack reads the cover out of a track and resizes it, returning PNG data
-// for Commit. It reads the audio file — hundreds of KB, over the network for a
+// LoadTrack reads the cover out of a track and resizes it to the box, for
+// Commit. It reads the audio file — hundreds of KB, over the network for a
 // remote library — and resizes it, so it must run off the UI goroutine: it holds
 // no lock while working, only snapshotting the target size (issue #49).
 //
+// Bubble Tea scales a picture to its box too, but samples it coarsely: resizing
+// here first keeps a large cover sharp.
+//
 // Returns nil when the track has no usable cover, which Commit still needs to
 // know about so it can drop the previous image.
-func (r *Renderer) LoadTrack(trackPath string) []byte {
+func (r *Renderer) LoadTrack(trackPath string) image.Image {
 	if trackPath == "" {
 		return nil
 	}
 
 	r.mu.RLock()
-	cache, width, height := r.cache, r.width, r.height
+	cache := r.cache
+	pw, ph := r.width*r.cellW, r.height*r.cellH
 	r.mu.RUnlock()
 
-	pw, ph := r.protocol.TargetPixelSize(width, height)
-
-	if cache != nil {
-		if cached := cache.Get(trackPath, pw, ph); cached != nil {
-			return cached
+	if cached := cache.Get(trackPath, pw, ph); cached != nil {
+		if img, err := png.Decode(bytes.NewReader(cached)); err == nil {
+			return img
 		}
 	}
 
@@ -119,144 +148,50 @@ func (r *Renderer) LoadTrack(trackPath string) []byte {
 	resized := resize.Thumbnail(uint(max(pw, 1)), uint(max(ph, 1)), img, resize.Lanczos3)
 
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, resized); err != nil {
-		return nil
+	if err := png.Encode(&buf, resized); err == nil {
+		_ = cache.Put(trackPath, pw, ph, buf.Bytes()) //nolint:errcheck // cache is optional
 	}
-	pngData := buf.Bytes()
-
-	if cache != nil {
-		_ = cache.Put(trackPath, pw, ph, pngData) //nolint:errcheck // cache is optional
-	}
-	return pngData
+	return resized
 }
 
-// Commit installs art loaded by LoadTrack and returns the command to write to
-// the terminal. pngData may be nil, meaning the track has no cover: the previous
-// image is then dropped. Cheap, so it belongs in Update.
-func (r *Renderer) Commit(trackPath string, pngData []byte) string {
+// Commit installs a cover loaded by LoadTrack. cover may be nil, meaning the
+// track has no cover: the previous one is then dropped. Cheap, so it belongs
+// in Update.
+func (r *Renderer) Commit(trackPath string, cover image.Image) {
 	if trackPath == "" {
-		return ""
+		return
 	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	var deleteCmd string
-	if r.currentImageID > 0 {
-		deleteCmd = r.protocol.Delete(r.currentImageID)
-		r.markStale(r.currentImageID)
-	}
-
-	if pngData == nil {
-		r.currentPath = trackPath
-		r.currentImageID = 0
-		r.transmitted = true
-		r.transmitCmd = ""
-		return deleteCmd
-	}
-
-	return r.prepareFromPNG(trackPath, pngData, deleteCmd)
-}
-
-// prepareFromPNG prepares PNG data via the protocol.
-// Must be called with mutex held.
-func (r *Renderer) prepareFromPNG(trackPath string, pngData []byte, deleteCmd string) string {
-	r.currentImageID = getNextImageID()
 	r.currentPath = trackPath
-
-	prepareCmd, err := r.protocol.PrepareFromPNG(pngData, r.currentImageID)
-	if err != nil {
-		r.currentImageID = 0
-		r.transmitted = true
-		r.transmitCmd = ""
-		return deleteCmd
-	}
-
-	r.transmitted = true
-	r.transmitCmd = prepareCmd
-
-	// Transmit new image before deleting the old one to avoid a brief
-	// flash of no image (visible on Ghostty/Kitty).
-	return prepareCmd + deleteCmd
+	r.cover = cover
+	r.loaded = true
 }
 
-// GetPlaceholder returns blank space for the layout.
-func (r *Renderer) GetPlaceholder() string {
+// Cover returns the cover to show, nil when there is none. It is the same
+// value until the next Commit, so Bubble Tea sends it to the terminal once.
+func (r *Renderer) Cover() image.Image {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	return r.protocol.Placeholder(r.width, r.height)
+	return r.cover
 }
 
-// GetPlacementCmd returns the command to place the image at given position.
-// row and col are 1-based terminal coordinates; row 0 places nothing, for a
-// frame that does not show the art.
-//
-// It also re-emits the removal of images replaced since the last frame. A
-// removal returned by Commit is only written once, and skipping tracks quickly
-// overwrites it before it reaches the terminal, leaving ghost art on screen
-// (issue #30). Repeating a removal is a no-op for every protocol.
-func (r *Renderer) GetPlacementCmd(row, col int) string {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	var sb strings.Builder
-	for _, id := range r.stale {
-		sb.WriteString(r.protocol.Delete(id))
-	}
-
-	if r.currentImageID != 0 && row > 0 {
-		sb.WriteString(r.protocol.Place(r.currentImageID, row, col, r.width, r.height))
-	}
-
-	// While removals are pending, make the frame unique: Bubble Tea's diff
-	// renderer drops lines identical to the previous frame, which would swallow
-	// the removal exactly when the art has to disappear.
-	if len(r.stale) > 0 {
-		fmt.Fprintf(&sb, "\x1b[%dm\x1b[0m", atomic.AddUint64(&placeCounter, 1)%255+1)
-	}
-
-	return sb.String()
-}
-
-// maxStaleImages bounds how many replaced images keep being removed, so a long
-// session cannot grow the per-frame output without limit.
-const maxStaleImages = 8
-
-// markStale records an image that must disappear from the terminal.
-// Must be called with the mutex held.
-func (r *Renderer) markStale(id uint32) {
-	r.stale = append(r.stale, id)
-	if len(r.stale) > maxStaleImages {
-		r.stale = r.stale[len(r.stale)-maxStaleImages:]
-	}
-}
-
-// HasImage returns true if there's a prepared image for the current track.
+// HasImage returns true if there's a cover for the current track.
 func (r *Renderer) HasImage() bool {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	return r.currentImageID > 0
+	return r.Cover() != nil
 }
 
-// Clear removes the current image from terminal memory.
-func (r *Renderer) Clear() string {
+// Clear drops the current cover.
+func (r *Renderer) Clear() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-
-	var cmd string
-	if r.currentImageID > 0 {
-		cmd = r.protocol.Delete(r.currentImageID)
-		r.markStale(r.currentImageID)
-	}
 
 	r.currentPath = ""
-	r.currentImageID = 0
-	r.transmitted = false
-	r.transmitCmd = ""
-
-	return cmd
+	r.cover = nil
+	r.loaded = false
 }
 
 // CurrentPath returns the path of the currently prepared track.
@@ -266,74 +201,11 @@ func (r *Renderer) CurrentPath() string {
 	return r.currentPath
 }
 
-// InvalidateCache clears the cached path so the next PrepareTrack call
-// will re-extract and re-transmit the album art, even for the same path.
+// InvalidateCache clears the cached path so the next load re-extracts the
+// cover, even for the same path. The cover shown stays until then.
 func (r *Renderer) InvalidateCache() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.currentPath = ""
-	r.transmitted = false
-}
-
-// PrepareFromBytes prepares album art from raw image bytes.
-// Returns the transmission command that should be written to the terminal once.
-// Returns empty string if already prepared or no cover art.
-// The identifier is used to track if the image has changed.
-func (r *Renderer) PrepareFromBytes(data []byte, identifier string) string {
-	if len(data) == 0 {
-		return ""
-	}
-
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	// Already prepared for this identifier
-	if r.currentPath == identifier && r.transmitted {
-		return ""
-	}
-
-	// New image - delete old image if any
-	var deleteCmd string
-	if r.currentImageID > 0 {
-		deleteCmd = r.protocol.Delete(r.currentImageID)
-		r.markStale(r.currentImageID)
-	}
-
-	// Decode image
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		r.currentPath = identifier
-		r.currentImageID = 0
-		r.transmitted = true
-		r.transmitCmd = ""
-		return deleteCmd
-	}
-
-	// Resize image to fit cell dimensions using protocol-specific pixel sizes
-	pw, ph := r.protocol.TargetPixelSize(r.width, r.height)
-	pixelWidth := uint(max(pw, 1))  //nolint:gosec // dimensions are small, no overflow risk
-	pixelHeight := uint(max(ph, 1)) //nolint:gosec // dimensions are small, no overflow risk
-
-	// Resize maintaining aspect ratio
-	resized := resize.Thumbnail(pixelWidth, pixelHeight, img, resize.Lanczos3)
-
-	// Get new image ID
-	r.currentImageID = getNextImageID()
-	r.currentPath = identifier
-
-	// Generate prepare command
-	prepareCmd, err := r.protocol.Prepare(resized, r.currentImageID)
-	if err != nil {
-		r.currentImageID = 0
-		r.transmitted = true
-		r.transmitCmd = ""
-		return deleteCmd
-	}
-
-	r.transmitted = true
-	r.transmitCmd = prepareCmd
-
-	// Transmit new image before deleting the old one to avoid a brief
-	// flash of no image (visible on Ghostty/Kitty).
-	return prepareCmd + deleteCmd
+	r.loaded = false
 }

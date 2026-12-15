@@ -1,7 +1,7 @@
 // internal/app/update_navigation.go
 package app
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // handleNavigationMsg routes navigation-related messages.
 func (m Model) handleNavigationMsg(msg NavigationMessage) (tea.Model, tea.Cmd) {

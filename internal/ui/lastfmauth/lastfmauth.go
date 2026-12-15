@@ -4,8 +4,8 @@ package lastfmauth
 import (
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
@@ -124,7 +124,7 @@ func (m *Model) Init() tea.Cmd {
 
 // Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
-	keyMsg, ok := msg.(tea.KeyMsg)
+	keyMsg, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
@@ -141,7 +141,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleNotLinkedKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleNotLinkedKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
 		return m, func() tea.Msg {
@@ -155,7 +155,7 @@ func (m *Model) handleNotLinkedKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleWaitingKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleWaitingKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
 		// User manually confirms they authorized
@@ -171,7 +171,7 @@ func (m *Model) handleWaitingKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleLinkedKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleLinkedKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "u", "U":
 		return m, func() tea.Msg {

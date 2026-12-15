@@ -9,7 +9,7 @@ import (
 func TestNewResolver(t *testing.T) {
 	bindings := []Binding{
 		{ActionQuit, []string{"q", "ctrl+c"}, "Quit", "global"},
-		{ActionPlayPause, []string{" "}, "Play/pause", "playback"},
+		{ActionPlayPause, []string{"space"}, "Play/pause", "playback"},
 		{ActionMoveUp, []string{"k", "up"}, "Move up", "navigator"},
 	}
 
@@ -33,7 +33,7 @@ func TestNewResolver(t *testing.T) {
 func TestResolver_Resolve(t *testing.T) {
 	bindings := []Binding{
 		{ActionQuit, []string{"q", "ctrl+c"}, "Quit", "global"},
-		{ActionPlayPause, []string{" "}, "Play/pause", "playback"},
+		{ActionPlayPause, []string{"space"}, "Play/pause", "playback"},
 		{ActionMoveUp, []string{"k", "up"}, "Move up", "navigator"},
 		{ActionMoveDown, []string{"j", "down"}, "Move down", "navigator"},
 	}
@@ -46,7 +46,7 @@ func TestResolver_Resolve(t *testing.T) {
 	}{
 		{"q", ActionQuit},
 		{"ctrl+c", ActionQuit},
-		{" ", ActionPlayPause},
+		{"space", ActionPlayPause},
 		{"k", ActionMoveUp},
 		{"up", ActionMoveUp},
 		{"j", ActionMoveDown},
@@ -68,7 +68,7 @@ func TestResolver_Resolve(t *testing.T) {
 func TestResolver_KeysFor(t *testing.T) {
 	bindings := []Binding{
 		{ActionQuit, []string{"q", "ctrl+c"}, "Quit", "global"},
-		{ActionPlayPause, []string{" "}, "Play/pause", "playback"},
+		{ActionPlayPause, []string{"space"}, "Play/pause", "playback"},
 		{ActionMoveUp, []string{"k", "up"}, "Move up", "navigator"},
 	}
 
@@ -79,7 +79,7 @@ func TestResolver_KeysFor(t *testing.T) {
 		expected []string
 	}{
 		{ActionQuit, []string{"q", "ctrl+c"}},
-		{ActionPlayPause, []string{" "}},
+		{ActionPlayPause, []string{"space"}},
 		{ActionMoveUp, []string{"k", "up"}},
 		{Action("unknown"), nil},
 	}
@@ -147,7 +147,7 @@ func TestResolver_WithGlobalBindings(t *testing.T) {
 		t.Errorf("Resolve('tab') = %q, want %q", action, ActionSwitchFocus)
 	}
 
-	if action := r.Resolve(" "); action != ActionPlayPause {
+	if action := r.Resolve("space"); action != ActionPlayPause {
 		t.Errorf("Resolve(' ') = %q, want %q", action, ActionPlayPause)
 	}
 

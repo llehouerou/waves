@@ -4,13 +4,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
 
@@ -41,8 +41,12 @@ func (m *Model) Init() tea.Cmd {
 // Update handles messages.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.handleKey(msg)
+
+	case tea.PasteMsg:
+		m.typeText(msg.Content)
+		return m, nil
 
 	case VolumesLoadedMsg:
 		if !m.volumesRead.Take(msg.Request) {
@@ -113,7 +117,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 
 // handleKey handles a key on the screen shown: a failure said on a screen
 // goes with it.
-func (m *Model) handleKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	shown := m.state
 	p, cmd := m.handleScreenKey(msg)
 	if m.state != shown {
@@ -122,7 +126,18 @@ func (m *Model) handleKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 	return p, cmd
 }
 
-func (m *Model) handleScreenKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+// typeText adds what a key press or a paste types to the field of the screen
+// shown, if it has one.
+func (m *Model) typeText(s string) {
+	switch m.state { //nolint:exhaustive // only these screens have a text field
+	case StateRenameTarget:
+		m.renameInput += ui.Printable(s)
+	case StateCustomFolder:
+		m.customFolderInput += ui.Printable(s)
+	}
+}
+
+func (m *Model) handleScreenKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch m.state {
 	case StateSelectTarget:
 		return m.handleSelectTargetKey(msg)
@@ -143,7 +158,7 @@ func (m *Model) handleScreenKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 }
 
 //nolint:goconst // Key strings are clearer inline
-func (m *Model) handleSelectTargetKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleSelectTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
@@ -177,7 +192,7 @@ func (m *Model) handleSelectTargetKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 			m.state = StateRenameTarget
 		}
 
-	case " ":
+	case "space":
 		// Toggle FLAC conversion
 		if m.HasFLAC() {
 			m.convertFLAC = !m.convertFLAC
@@ -216,7 +231,7 @@ func (m *Model) handleSelectTargetKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleNewTargetKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleNewTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	// volumeIdx can go from 0 to len(volumes) where len(volumes) is the "Custom folder" option
 	maxIdx := len(m.volumes)
 
@@ -275,7 +290,7 @@ func (m *Model) handleNewTargetKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 }
 
 //nolint:goconst // Key strings are clearer inline
-func (m *Model) handleNewTargetFolderKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleNewTargetFolderKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	// Calculate max index: directories + ".." if not at root
 	hasParent := m.currentPath != "/"
 	maxIdx := len(m.directories)
@@ -331,7 +346,7 @@ func (m *Model) handleNewTargetFolderKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) 
 			return m.navigateUp()
 		}
 
-	case " ":
+	case "space":
 		// Select current directory as target: a listing still asked is
 		// for the browser left
 		m.listing.Forget()
@@ -353,7 +368,7 @@ func (m *Model) navigateUp() (popup.Popup, tea.Cmd) {
 	return m, m.listing.Ask(listDirectories(m.mountPath, parent))
 }
 
-func (m *Model) handleNewTargetConfigKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleNewTargetConfigKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.state = StateNewTargetFolder
@@ -412,7 +427,7 @@ func (m *Model) updateFolderStructure() {
 	}
 }
 
-func (m *Model) handleRenameTargetKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleRenameTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.state = StateSelectTarget
@@ -438,19 +453,13 @@ func (m *Model) handleRenameTargetKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 		}
 
 	default:
-		// Append all non-control runes. Iterating over Runes (rather than
-		// requiring exactly one) also handles multi-rune paste events.
-		for _, r := range msg.Runes {
-			if !unicode.IsControl(r) {
-				m.renameInput += string(r)
-			}
-		}
+		m.typeText(msg.Text)
 	}
 
 	return m, nil
 }
 
-func (m *Model) handleCustomFolderKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleCustomFolderKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.state = StateNewTarget
@@ -486,19 +495,13 @@ func (m *Model) handleCustomFolderKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
 		}
 
 	default:
-		// Append all non-control runes. Iterating over Runes (rather than
-		// requiring exactly one) also handles multi-rune paste events.
-		for _, r := range msg.Runes {
-			if !unicode.IsControl(r) {
-				m.customFolderInput += string(r)
-			}
-		}
+		m.typeText(msg.Text)
 	}
 
 	return m, nil
 }
 
-func (m *Model) handleCustomFolderConfigKey(msg tea.KeyMsg) (popup.Popup, tea.Cmd) {
+func (m *Model) handleCustomFolderConfigKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.state = StateCustomFolder

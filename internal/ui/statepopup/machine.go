@@ -1,6 +1,6 @@
 package statepopup
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // Machine manages phase transitions with history for back-navigation.
 // It wraps a current phase and maintains a stack of previous phases.

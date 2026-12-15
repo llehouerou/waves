@@ -3,7 +3,7 @@ package testutil
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
@@ -27,9 +27,9 @@ func (m *mockPopup) Init() tea.Cmd {
 }
 
 func (m *mockPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
-	if key, ok := msg.(tea.KeyMsg); ok {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
 		m.keyHistory = append(m.keyHistory, key.String())
-		if key.Type == tea.KeyEnter {
+		if key.Code == tea.KeyEnter {
 			return m, func() tea.Msg { return "enter-pressed" }
 		}
 	}
@@ -168,7 +168,7 @@ func TestPopupHarness_ExecuteAndSend(t *testing.T) {
 
 	// Create a command that returns a key message
 	cmd := func() tea.Msg {
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
 	}
 
 	msg, resultCmd := h.ExecuteAndSend(cmd)

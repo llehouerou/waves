@@ -3,7 +3,7 @@ package navigator
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/icons"
 	"github.com/llehouerou/waves/internal/ui"
@@ -55,7 +55,7 @@ func (m Model[T]) View() string {
 
 	content := header + "\n" + separator + "\n" + m.joinThreeColumns(parentCol, currentCol, previewCol)
 
-	return styles.PanelStyle(m.focused).Width(innerWidth).Render(content)
+	return styles.PanelStyle(m.focused).Width(innerWidth + ui.BorderHeight).Render(content)
 }
 
 func (m Model[T]) calculateParentOffset(listHeight int) int {

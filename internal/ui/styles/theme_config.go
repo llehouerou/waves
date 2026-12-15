@@ -2,9 +2,10 @@ package styles
 
 import (
 	"fmt"
+	"image/color"
 	"regexp"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/lucasb-eyer/go-colorful"
 
 	"github.com/llehouerou/waves/internal/config"
@@ -42,16 +43,16 @@ func NewTheme(cfg config.ThemeConfig) (*Theme, error) {
 	type override struct {
 		field string
 		value *string
-		apply func(lipgloss.Color)
+		apply func(color.Color)
 	}
 
 	overrides := []override{
-		{"accent", cfg.Accent, func(c lipgloss.Color) { t.Primary = c; t.BorderFocus = c }},
-		{"secondary", cfg.Secondary, func(c lipgloss.Color) { t.Secondary = c; t.Warning = c }},
-		{"text", cfg.Text, func(c lipgloss.Color) { t.FgBase = c }},
-		{"muted", cfg.Muted, func(c lipgloss.Color) { t.FgMuted = c }},
-		{"background", cfg.Background, func(c lipgloss.Color) { t.BgBase = c; t.HasExplicitBackground = true }},
-		{"border", cfg.Border, func(c lipgloss.Color) { t.Border = c }},
+		{"accent", cfg.Accent, func(c color.Color) { t.Primary = c; t.BorderFocus = c }},
+		{"secondary", cfg.Secondary, func(c color.Color) { t.Secondary = c; t.Warning = c }},
+		{"text", cfg.Text, func(c color.Color) { t.FgBase = c }},
+		{"muted", cfg.Muted, func(c color.Color) { t.FgMuted = c }},
+		{"background", cfg.Background, func(c color.Color) { t.BgBase = c; t.HasExplicitBackground = true }},
+		{"border", cfg.Border, func(c color.Color) { t.Border = c }},
 	}
 
 	for _, o := range overrides {
@@ -88,10 +89,9 @@ func InitTheme(cfg config.ThemeConfig) error {
 	return nil
 }
 
-// blendHex blends two lipgloss colors in HCL space and returns the result.
-func blendHex(from, to lipgloss.Color, t float64) lipgloss.Color {
-	c1, _ := colorful.Hex(string(from))
-	c2, _ := colorful.Hex(string(to))
-	blended := c1.BlendHcl(c2, t)
-	return lipgloss.Color(blended.Clamped().Hex())
+// blendHex blends two colors in HCL space and returns the result.
+func blendHex(from, to color.Color, t float64) color.Color {
+	c1, _ := colorful.MakeColor(from)
+	c2, _ := colorful.MakeColor(to)
+	return lipgloss.Color(c1.BlendHcl(c2, t).Clamped().Hex())
 }
