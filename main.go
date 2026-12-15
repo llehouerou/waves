@@ -88,8 +88,7 @@ func runErrorLine(err error) string {
 	}
 	var b strings.Builder
 	for _, e := range errs {
-		var startupErr *app.StartupError
-		if errors.As(e, &startupErr) {
+		if startupErr, ok := errors.AsType[*app.StartupError](e); ok {
 			fmt.Fprintf(&b, "Error initializing: %v\n", startupErr.Err)
 		} else {
 			fmt.Fprintf(&b, "Error: %v\n", e)

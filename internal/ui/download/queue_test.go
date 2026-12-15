@@ -48,11 +48,11 @@ func TestSelectedDownload(t *testing.T) {
 		t.Errorf("Enter: cmd %v, state %d; want a queue command and StateDownloading", cmd != nil, m.state)
 	}
 
-	for name, clear := range map[string]func(){
+	for name, unselect := range map[string]func(){
 		"artist":        func() { m.selectedArtist = nil },
 		"release group": func() { m.selectedReleaseGroup = nil },
 	} {
-		clear()
+		unselect()
 		if _, ok := m.selectedDownload(); ok {
 			t.Errorf("recorded a download without a %s", name)
 		}

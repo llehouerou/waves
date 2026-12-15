@@ -15,7 +15,7 @@ pkgs.buildGoModule {
     runHook postCheck
   '';
 
-  vendorHash = "sha256-CpAkWIJZJokJZhGMtr2h/aXDRV1JIsf3nVhNV5U0Bg0=";
+  vendorHash = "sha256-PXbZt12UpeyEBLs1u76yXKrtedPuxA8dUkmJCmhF6ww=";
 
   buildInputs = with pkgs; [
     alsa-lib

@@ -261,15 +261,15 @@ func TestGetRadioConfig_CustomValues(t *testing.T) {
 			BufferSize:           5,
 			SimilarArtistsLimit:  100,
 			ArtistsPerFill:       10,
-			ArtistMatchThreshold: ptr(0.9),
+			ArtistMatchThreshold: new(0.9),
 			MaxArtistRepeat:      3,
 			ArtistRepeatWindow:   30,
-			RecentSeedsWindow:    ptr(5),
-			TopTrackBoost:        ptr(4.0),
+			RecentSeedsWindow:    new(5),
+			TopTrackBoost:        new(4.0),
 			UserBoost:            1.5,
 			FavoriteBoost:        2.5,
-			DecayFactor:          ptr(0.2),
-			MinSimilarityWeight:  ptr(0.2),
+			DecayFactor:          new(0.2),
+			MinSimilarityWeight:  new(0.2),
 			CacheTTLDays:         14,
 		},
 	}
@@ -1132,5 +1132,3 @@ func TestLoad_OtherRadioKeysZeroGetTheirDefault(t *testing.T) {
 		t.Errorf("GetRadioConfig() = %+v, want %+v", radio, want)
 	}
 }
-
-func ptr[T any](v T) *T { return &v }
