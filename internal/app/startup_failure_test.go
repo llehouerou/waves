@@ -109,8 +109,7 @@ func TestRun_ReturnsTheErrorOfAFailedStartup(t *testing.T) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Run = %v, want the missing folder", err)
 	}
-	var startupErr *StartupError
-	if !errors.As(err, &startupErr) {
+	if _, ok := errors.AsType[*StartupError](err); !ok {
 		t.Errorf("Run = %v, want a StartupError", err)
 	}
 	assertCoreClosed(t, m.Core)
