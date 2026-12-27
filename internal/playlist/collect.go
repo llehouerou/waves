@@ -4,12 +4,18 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/llehouerou/waves/internal/library"
 	"github.com/llehouerou/waves/internal/linkfs"
 	"github.com/llehouerou/waves/internal/tags"
 )
+
+// collectWorkers is how many files are read at once when a path is collected:
+// the reads are independent of one another, and a folder of a thousand files
+// on a slow disk would otherwise be read one after another.
+const collectWorkers = 8
 
 // FromLibraryTrack converts a library track to a playlist track.
 func FromLibraryTrack(t library.Track) Track {
@@ -71,6 +77,36 @@ func isMusicFile(path string, entry os.DirEntry) bool {
 	return tags.IsMusicFile(path) && linkfs.KindOf(path, entry) == linkfs.File
 }
 
+// readTracks reads the tags of paths, several files at a time, and returns
+// them in the order of paths: the sort of a collection is by path, so reading
+// them out of order changes nothing. A file whose tags cannot be read is
+// titled by its name, as FromPath does.
+func readTracks(paths []string) []Track {
+	tracks := make([]Track, len(paths))
+	workers := min(collectWorkers, len(paths))
+	if workers == 0 {
+		return tracks
+	}
+
+	// Every path is handed to a reader: the send waits for one when all are busy.
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			for i := range next {
+				tracks[i] = FromPath(paths[i])
+			}
+		})
+	}
+	for i := range paths {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+
+	return tracks
+}
+
 // CollectFromPath collects all tracks at a path.
 // For directories: recursively collects all music files, as the Files view
 // lists them: no hidden entry (linkfs.WalkShown) below root is a track or
@@ -90,8 +126,8 @@ func CollectFromPath(root string) ([]Track, error) {
 		return []Track{track}, nil
 	}
 
-	// Directory - collect all music files recursively
-	var tracks []Track
+	// Directory - find every music file under it, then read them
+	var paths []string
 	err := linkfs.WalkShown(root, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			// Skip directories/files with errors, continue walking
@@ -101,13 +137,14 @@ func CollectFromPath(root string) ([]Track, error) {
 			return nil
 		}
 
-		track := FromPath(path)
-		tracks = append(tracks, track)
+		paths = append(paths, path)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+
+	tracks := readTracks(paths)
 
 	// Sort by path for consistent ordering
 	sort.Slice(tracks, func(i, j int) bool {
@@ -145,7 +182,7 @@ func CollectFolderFromPath(filePath string) ([]Track, int, error) {
 		return nil, 0, err
 	}
 
-	tracks := make([]Track, 0, len(entries))
+	var paths []string
 	for _, entry := range entries {
 		entryPath := filepath.Join(parentDir, entry.Name())
 		// The selected file is kept whatever it points to: one that cannot
@@ -153,9 +190,10 @@ func CollectFolderFromPath(filePath string) ([]Track, int, error) {
 		if entryPath != filePath && (linkfs.Hidden(entry.Name()) || !isMusicFile(entryPath, entry)) {
 			continue
 		}
-		track := FromPath(entryPath)
-		tracks = append(tracks, track)
+		paths = append(paths, entryPath)
 	}
+
+	tracks := readTracks(paths)
 
 	// Sort by path for consistent ordering
 	sort.Slice(tracks, func(i, j int) bool {

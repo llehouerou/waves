@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sync/atomic"
 	"time"
 
 	"github.com/llehouerou/waves/internal/errmsg"
@@ -110,11 +111,93 @@ type playbackAPI interface {
 
 // Playback is the playback domain of the core: transport, queue edits, modes,
 // undo and redo, volume. The core adds what the playback service alone cannot
-// know: the volume, and the radio among the repeat modes.
+// know: the volume, the radio among the repeat modes, and the queue built from
+// a path of the file system, which it reads off the caller's goroutine.
 type Playback struct {
 	playbackAPI
-	svc  playback.Service
-	core *Core
+	svc    playback.Service
+	core   *Core
+	builds atomic.Uint64 // the queue builds asked for, one more than the last that stands
+}
+
+// How the tracks read from a path of the file system enter the queue.
+type pathQueue int
+
+const (
+	// pathQueueAdd adds them to the end of the queue.
+	pathQueueAdd pathQueue = iota
+	// pathQueueReplace replaces the queue with them and plays from the track
+	// the path names: the first when the path is a folder.
+	pathQueueReplace
+)
+
+// AddFromPath reads the music files at a path of the file system — the file
+// itself when it is one, every music file under it when it is a folder — and
+// adds them to the queue. It returns at once: the reading runs in the
+// background, and what lands is a queue edit (QueueChanged).
+func (p *Playback) AddFromPath(path string) {
+	p.queueFromPath(path, pathQueueAdd)
+}
+
+// ReplaceFromPath reads the music files of the folder holding a path (of the
+// folder itself when the path is one), replaces the queue with them and plays
+// from the track the path names. It returns at once, as AddFromPath does.
+func (p *Playback) ReplaceFromPath(path string) {
+	p.queueFromPath(path, pathQueueReplace)
+}
+
+// queueFromPath reads a path and queues it in the background: a folder of a
+// thousand files takes seconds to read, and no caller should wait for it. A
+// path that cannot be read is a Failed; a start that fails to open its track
+// is a PlaybackFailed. Only the last request stands: one asked while another
+// is still reading drops when it lands, so a queue never lands behind the one
+// asked for after it.
+func (p *Playback) queueFromPath(path string, how pathQueue) {
+	build := p.builds.Add(1)
+	// It reads the disk and writes the queue: Close waits for it.
+	p.core.work.Go(func() {
+		var (
+			tracks []Track
+			index  int
+			err    error
+		)
+		if how == pathQueueAdd {
+			tracks, err = TracksUnder(path)
+		} else {
+			tracks, index, err = FolderTracks(path)
+		}
+		if err != nil {
+			p.core.emit(Failed{Op: errmsg.OpQueueAdd, Err: err})
+			return
+		}
+		// Nothing to queue, or a newer request is on its way: the queue stays.
+		if len(tracks) == 0 || p.builds.Load() != build {
+			return
+		}
+
+		switch how {
+		case pathQueueAdd:
+			p.AddTracks(tracks...)
+		case pathQueueReplace:
+			p.ReplaceTracks(tracks...)
+			if p.QueueMoveTo(index) != nil {
+				p.start()
+			}
+		}
+	})
+}
+
+// start plays the queue's current track and tells the client when it cannot be
+// opened.
+func (p *Playback) start() {
+	track := p.CurrentTrack()
+	if err := p.Play(); err != nil && !errors.Is(err, playback.ErrEmptyQueue) {
+		failed := playback.ErrorEvent{Operation: "play", Err: err}
+		if track != nil {
+			failed.Path = track.Path
+		}
+		p.core.emit(PlaybackFailed(failed))
+	}
 }
 
 // Volume returns the volume, from 0 to 1.

@@ -14,6 +14,20 @@ import (
 
 // HandleQueueAction performs the specified queue action on the selected item.
 func (m *Model) HandleQueueAction(action QueueAction) tea.Cmd {
+	if m.Navigation.ViewMode() == navctl.ViewFileBrowser {
+		// The tracks of the Files view are read from the files themselves,
+		// which takes seconds for a folder of many: the core reads them in the
+		// background and queues them when it has them.
+		if sel := m.Navigation.FileNav().Selected(); sel != nil {
+			if action == QueueAdd {
+				m.Core.Playback().AddFromPath(sel.ID())
+			} else {
+				m.Core.Playback().ReplaceFromPath(sel.ID())
+			}
+		}
+		return nil
+	}
+
 	tracks, err := m.collectTracksFromSelected()
 	if err != nil {
 		m.Popups.ShowOpError(errmsg.OpQueueAdd, err)
@@ -43,13 +57,11 @@ func (m *Model) HandleQueueAction(action QueueAction) tea.Cmd {
 }
 
 // collectTracksFromSelected returns tracks from the currently selected item.
-// Returns nil, nil if no item is selected.
+// Returns nil, nil if no item is selected. The Files view is not here: its
+// tracks are read from the files themselves, which HandleQueueAction leaves to
+// the core, in the background.
 func (m *Model) collectTracksFromSelected() ([]core.Track, error) {
-	switch m.Navigation.ViewMode() {
-	case navctl.ViewFileBrowser:
-		if sel := m.Navigation.FileNav().Selected(); sel != nil {
-			return core.TracksUnder(sel.ID())
-		}
+	switch m.Navigation.ViewMode() { //nolint:exhaustive // the Files view is queued by the core
 	case navctl.ViewLibrary:
 		if m.Navigation.IsBrowserViewActive() {
 			return m.collectTracksFromBrowser()
@@ -139,11 +151,12 @@ func (m *Model) HandleContainerAndPlay() tea.Cmd {
 		}
 		tracks, selectedIdx, err = m.collectPlaylistFromNode(*selected)
 	case navctl.ViewFileBrowser:
-		selected := m.Navigation.FileNav().Selected()
-		if selected == nil {
-			return nil
+		// Read from the files themselves, in the background: the queue lands
+		// as a queue edit and a start once the core has them.
+		if selected := m.Navigation.FileNav().Selected(); selected != nil {
+			m.Core.Playback().ReplaceFromPath(selected.ID())
 		}
-		tracks, selectedIdx, err = core.FolderTracks(selected.ID())
+		return nil
 	case navctl.ViewDownloads:
 		// Not supported for downloads view
 		return nil

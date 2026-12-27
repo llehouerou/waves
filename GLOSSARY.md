@@ -233,6 +233,10 @@ not listed, the deep search does not find it, queueing takes no track from
 it and walks no hidden folder, and playing a file with its folder leaves out
 the hidden files next to it, that file aside. The folder listed, searched or
 queued is taken whatever its name and the names of the folders above it.
+Queueing takes its tracks from the files themselves, and the core reads them
+in the background: the ask returns at once, the queue lands as a queue edit
+and a start once the reading has them, and a path asked for while another is
+still being read drops when it lands.
 
 **Retag** — writing the tags of a MusicBrainz release on the files of a
 library album, in place: each file as the track its track and disc numbers

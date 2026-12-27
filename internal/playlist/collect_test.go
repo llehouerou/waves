@@ -1,6 +1,7 @@
 package playlist
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -243,6 +244,37 @@ func TestCollect_LeavesOutAHiddenLinkToAMusicFile(t *testing.T) {
 	}
 	if got := paths(tracks); !slices.Equal(got, want) || index != 0 {
 		t.Errorf("collect folder = %v at %d, want %v at 0", got, index, want)
+	}
+}
+
+// A folder of many files is read several at a time: every track is still read,
+// and the collection comes back in path order, as it is sorted by path.
+func TestCollect_ReadsAFolderOfManyFilesInPathOrder(t *testing.T) {
+	names := make([]string, 0, 40)
+	for i := range 40 {
+		names = append(names, fmt.Sprintf("t%02d.mp3", i))
+	}
+	music := writeFiles(t, t.TempDir(), names, nil)
+
+	tracks, err := CollectFromPath(music)
+	if err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	if got, want := paths(tracks), under(music, names...); !slices.Equal(got, want) {
+		t.Errorf("collect = %v, want %v", got, want)
+	}
+	for i, track := range tracks {
+		if want := names[i]; track.Title != want {
+			t.Errorf("track %d is titled %q, want the tags of %s", i, track.Title, want)
+		}
+	}
+
+	folder, index, err := CollectFolderFromPath(filepath.Join(music, "t10.mp3"))
+	if err != nil {
+		t.Fatalf("collect folder: %v", err)
+	}
+	if got, want := paths(folder), under(music, names...); !slices.Equal(got, want) || index != 10 {
+		t.Errorf("collect folder = %v at %d, want %v at 10", got, index, want)
 	}
 }
 
