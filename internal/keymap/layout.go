@@ -42,10 +42,15 @@ var positions = func() map[rune]rune {
 	}
 
 	// Russian ЙЦУКЕН, in the positions of the US rows. The keys it puts on
-	// punctuation (х ъ, ж э, б ю) are left out: none of them is bound.
+	// punctuation elsewhere (х ъ, ж э, б ю) are left out: none of them is bound.
 	add("йцукенгшщз", "qwertyuiop")
 	add("фывапролд", "asdfghjkl")
 	add("ячсмить", "zxcvbnm")
+
+	// The keys the US layout binds to "/" and "?" type "." and "," here, so a
+	// press of either opens the search and the help on a Russian keyboard.
+	m['.'] = '/'
+	m[','] = '?'
 
 	return m
 }()
