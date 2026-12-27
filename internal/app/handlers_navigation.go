@@ -9,7 +9,7 @@ import (
 	"github.com/llehouerou/waves/internal/keymap"
 )
 
-// handleViewKeys handles F1, F2, F3, F4 view switching.
+// handleViewKeys handles F1-F4 view switching and ctrl+right / ctrl+left.
 func (m *Model) handleViewKeys(key string) handler.Result {
 	var newMode navctl.ViewMode
 	switch m.Keys.Resolve(key) { //nolint:exhaustive // only handling view switching actions
@@ -21,22 +21,30 @@ func (m *Model) handleViewKeys(key string) handler.Result {
 		newMode = navctl.ViewPlaylists
 	case keymap.ActionViewDownloads:
 		newMode = navctl.ViewDownloads
+	case keymap.ActionViewNextScreen:
+		newMode = navctl.NextScreen(m.Navigation.ViewMode())
+	case keymap.ActionViewPrevScreen:
+		newMode = navctl.PrevScreen(m.Navigation.ViewMode())
 	default:
 		return handler.NotHandled
 	}
 
-	var cmd tea.Cmd
-	if m.Navigation.ViewMode() != newMode {
-		m.Navigation.SetViewMode(newMode)
-		m.SetFocus(navctl.FocusNavigator)
-		m.SaveNavigationState()
+	return handler.Handled(m.switchTo(newMode))
+}
 
-		// Show the downloads as recorded, then as slskd sees them now
-		if newMode == navctl.ViewDownloads && m.Core.Downloads().Configured() {
-			cmd = m.loadAndRefreshDownloads()
-		}
+func (m *Model) switchTo(mode navctl.ViewMode) tea.Cmd {
+	if m.Navigation.ViewMode() == mode {
+		return nil
 	}
-	return handler.Handled(cmd)
+
+	m.Navigation.SetViewMode(mode)
+	m.SetFocus(navctl.FocusNavigator)
+	m.SaveNavigationState()
+
+	if mode == navctl.ViewDownloads && m.Core.Downloads().Configured() {
+		return m.loadAndRefreshDownloads()
+	}
+	return nil
 }
 
 // loadAndRefreshDownloads shows the downloads as recorded and asks the core

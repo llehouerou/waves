@@ -186,6 +186,8 @@ Press `?` at any time to show the keybinding help popup.
 | `F2` | File browser view |
 | `F3` | Playlists view |
 | `F4` | Downloads view |
+| `ctrl+right` | Next screen |
+| `ctrl+left` | Previous screen |
 
 ### F-Sequence Commands
 
