@@ -45,7 +45,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if !ok {
 		return next, cmd
 	}
-	if _, tick := msg.(TickMsg); !tick && nm.loadingState == loadingDone {
+	// After every message: any may have cancelled a pending replace, or brought
+	// the tracks others waited for. Not once closing: nothing may reach the core.
+	settled := false
+	if !nm.closing {
+		pending := len(nm.queueRequests)
+		nm.settleQueueRequests()
+		settled = len(nm.queueRequests) != pending
+	}
+	// A tick moves the player bar only, unless it found a request to settle.
+	if _, tick := msg.(TickMsg); (!tick || settled) && nm.loadingState == loadingDone {
 		nm.panels = nm.renderPanels()
 	}
 	if nm.closing {
@@ -144,14 +153,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	// Notification messages
 	case NotificationClearMsg:
-		// Remove the specific notification by ID
-		for i, n := range m.Notifications {
-			if n.ID == msg.ID {
-				m.Notifications = append(m.Notifications[:i], m.Notifications[i+1:]...)
-				break
-			}
-		}
-		m.ResizeComponents()
+		m.removeNotification(msg.ID)
+		return m, nil
+
+	// The files of the Files view, read for the queue
+	case QueueReadMsg:
+		m.handleQueueRead(msg)
+		return m, nil
+	case readingDelayMsg:
+		m.handleReadingDelay(msg)
 		return m, nil
 
 	case StderrMsg:

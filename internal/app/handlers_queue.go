@@ -10,6 +10,10 @@ import (
 func (m *Model) handleQueueHistoryKeys(key string) handler.Result {
 	switch m.Keys.Resolve(key) { //nolint:exhaustive // only handling history actions
 	case keymap.ActionUndo:
+		// What is still to be queued is the newest thing asked.
+		if m.cancelNewestQueueRequest() {
+			return handler.HandledNoCmd
+		}
 		if m.Core.Playback().Undo() {
 			m.queueEdited()
 		}

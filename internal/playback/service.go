@@ -74,6 +74,10 @@ type Service interface {
 	// Emits QueueChange only when an entry of the queue changed.
 	RefreshLibraryTracks(tracks map[int64]Track)
 
+	// CommandCount grows with each command that moves playback or replaces the
+	// queue (see the implementation for the list).
+	CommandCount() uint64
+
 	// State queries
 	State() State
 	IsPlaying() bool

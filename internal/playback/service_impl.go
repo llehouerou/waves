@@ -68,6 +68,9 @@ type serviceImpl struct {
 	skipVersion int
 	skipEntry   playlist.EntryID
 
+	// commands counts what CommandCount says it does.
+	commands uint64
+
 	subs   []*Subscription
 	subsMu sync.RWMutex
 
@@ -249,6 +252,7 @@ func (s *serviceImpl) AddTracks(tracks ...Track) {
 func (s *serviceImpl) ReplaceTracks(tracks ...Track) *Track {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	playlistTracks := TracksToPlaylist(tracks)
 	first := s.queue.Replace(playlistTracks...)
 	s.ranOut = false
@@ -264,6 +268,7 @@ func (s *serviceImpl) ReplaceTracks(tracks ...Track) *Track {
 func (s *serviceImpl) ClearQueue() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	s.queue.Clear()
 	s.ranOut = false
 	s.currentRemoved = false
@@ -349,6 +354,7 @@ func (s *serviceImpl) Redo() bool {
 func (s *serviceImpl) walkHistory(walk func() bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	hadCurrent := s.queue.CurrentIndex() >= 0
 	if !walk() {
 		return false
@@ -393,6 +399,7 @@ func (s *serviceImpl) SkipTo(index int) int {
 
 // skipLocked is SkipTo and SkipNext, with s.mu held.
 func (s *serviceImpl) skipLocked(move func() *playlist.Track) int {
+	s.commands++
 	if move() == nil {
 		return 0
 	}
@@ -430,6 +437,7 @@ func (s *serviceImpl) StartSkipped(version int) error {
 func (s *serviceImpl) QueueMoveTo(index int) *Track {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	t := s.queue.JumpTo(index)
 	if t == nil {
@@ -440,6 +448,18 @@ func (s *serviceImpl) QueueMoveTo(index int) *Track {
 	s.queueChanged()
 	track := TrackFromPlaylist(*t)
 	return &track
+}
+
+// CommandCount counts the commands a user has that move playback or replace
+// the queue: Play, Pause, Resume, Toggle, Stop, Next, Previous, JumpTo, SkipTo,
+// SkipNext, QueueMoveTo, ReplaceTracks, ClearQueue, Undo and Redo. A queue
+// still being read replaces the current one only if none came since it was
+// asked for. The service's own moves, and StartSkipped, which completes a
+// counted skip, do not count.
+func (s *serviceImpl) CommandCount() uint64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.commands
 }
 
 // RepeatMode returns the current repeat mode.
@@ -839,6 +859,7 @@ func (s *serviceImpl) emitError(operation, path string, err error) {
 func (s *serviceImpl) Play() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	return s.playLocked()
 }
 
@@ -923,6 +944,7 @@ func (s *serviceImpl) startFirstLocked() error {
 func (s *serviceImpl) Pause() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	if s.player.State() != player.Playing {
 		return nil // no-op
@@ -939,6 +961,7 @@ func (s *serviceImpl) Pause() error {
 func (s *serviceImpl) Resume() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	if s.player.State() != player.Paused {
 		return nil // no-op
@@ -957,6 +980,7 @@ func (s *serviceImpl) Resume() error {
 func (s *serviceImpl) Stop() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	s.ranOut = false
 	s.skipEntry = 0
@@ -974,6 +998,7 @@ func (s *serviceImpl) Stop() error {
 func (s *serviceImpl) Toggle() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	prevState := s.playerStateToState(s.player.State())
 
@@ -1000,6 +1025,7 @@ func (s *serviceImpl) Toggle() error {
 func (s *serviceImpl) Next() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	wasActive := s.isActiveLocked()
 	err := s.applyTransition(transition{
@@ -1043,6 +1069,7 @@ func (s *serviceImpl) ResumeAfterRunOut() error {
 func (s *serviceImpl) Previous() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	currentIndex := s.queue.CurrentIndex()
 	if currentIndex <= 0 {
@@ -1083,6 +1110,7 @@ func (s *serviceImpl) SeekTo(position time.Duration) error {
 func (s *serviceImpl) JumpTo(index int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	if index < 0 || index >= len(s.queue.Tracks()) {
 		return ErrInvalidIndex

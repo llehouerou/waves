@@ -127,6 +127,17 @@ keeps its ID and its place, playback is left alone, and one `QueueChange` is
 emitted when an entry changed. An entry queued from the Files view (no library
 ID), or whose track the library no longer has, stays as it is.
 
+**Queue request** — a queue action not applied yet: the add or replace of the
+Files view, whose files are read in the background, or an add asked from
+another view meanwhile, which waits behind it. Requests apply in the order
+asked; a replace that has its tracks waits for none and drops those before it.
+A replace still being read is cancelled by a newer command that moves playback
+or replaces the queue (play, pause, stop, next, previous, jump, undo, redo,
+replace), from the TUI or MPRIS (`CommandCount`), and by the queue panel's
+clear, which the TUI handles itself. Nothing else cancels it, nor does a key
+that does nothing (next on the last track, play on an empty queue). Undo with a
+request pending cancels the newest one instead of undoing an edit.
+
 ## Last.fm
 
 **Linking** — giving the core the Last.fm account it scrobbles as. Two

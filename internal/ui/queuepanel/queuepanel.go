@@ -104,9 +104,8 @@ func (m Model) handleAction(a keymap.Action) (Model, tea.Cmd) {
 			return m, actionCmd(m.keepOnlySelected())
 		}
 	case keymap.ActionClear:
-		if m.queue.QueueLen() > 0 {
-			return m, actionCmd(m.clearExceptPlaying())
-		}
+		// On an empty queue too: it drops what is still to be queued.
+		return m, actionCmd(m.clearExceptPlaying())
 	case keymap.ActionClearSelect:
 		if !m.HasSelection() {
 			return m, actionCmd(Leave{})
