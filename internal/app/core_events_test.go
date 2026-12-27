@@ -58,9 +58,7 @@ func TestUpdate_ServiceVolumeChangedMsg_RedrawsThePlayerBarAndKeepsWatching(t *t
 	testPlayer(m.Core).SetState(player.Playing)
 	testPlayer(m.Core).SetTrackInfo(&tags.FileInfo{Tag: tags.Tag{Title: "A"}})
 	m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: 120, Height: 40})
-	for range 6 {
-		m.Core.Playback().AdjustVolume(-0.10) // what MPRIS would set: a client gets no event for its own
-	}
+	testPlayer(m.Core).SetVolume(0.4) // what MPRIS would set: a client gets no event for its own
 
 	m, cmd := updateModel(t, m, ServiceVolumeChangedMsg{})
 
@@ -91,7 +89,8 @@ func TestHandlePlaybackKeys_Volume(t *testing.T) {
 	}
 
 	m.handlePlaybackKeys("+")
-	if got := pb.Volume(); got != 1 || pb.Muted() {
-		t.Errorf("after +: volume = %v muted = %v, want 1 unmuted", got, pb.Muted())
+	// A step is a share of the level, so up from 0.9 it is 0.09, not 0.1.
+	if got := pb.Volume(); got != 0.99 || pb.Muted() {
+		t.Errorf("after +: volume = %v muted = %v, want 0.99 unmuted", got, pb.Muted())
 	}
 }

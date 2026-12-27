@@ -126,11 +126,11 @@ func TestMPRIS_ReportsTheVolumeThatIsHeard(t *testing.T) {
 	c, _ := newTestCore(t, Options{MPRIS: true, mpris: bus.serve})
 	pb := c.Playback()
 	for range 3 {
-		pb.AdjustVolume(-0.10)
+		pb.VolumeDown()
 	}
 
-	if got := bus.volume.Volume(); got != 0.7 {
-		t.Errorf("MPRIS volume = %v, want 0.7", got)
+	if got := bus.volume.Volume(); !volumeIsThreeDown(got) {
+		t.Errorf("MPRIS volume = %v, want 0.729", got)
 	}
 	pb.ToggleMute()
 	if got := bus.volume.Volume(); got != 0 {
@@ -176,7 +176,7 @@ func TestMPRIS_IsToldOfEveryVolumeChange(t *testing.T) {
 	bus := &fakeMPRIS{}
 	c, _ := newTestCore(t, Options{MPRIS: true, mpris: bus.serve})
 
-	c.Playback().AdjustVolume(-0.10)
+	c.Playback().VolumeDown()
 	c.Playback().ToggleMute()
 	c.Playback().ToggleMute()
 

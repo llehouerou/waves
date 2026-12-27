@@ -55,10 +55,10 @@ func (m *Model) handlePlaybackKeys(key string) handler.Result {
 	case keymap.ActionShowLyrics:
 		return handler.Handled(m.handleShowLyrics())
 	case keymap.ActionVolumeUp:
-		m.Core.Playback().AdjustVolume(0.10)
+		m.Core.Playback().VolumeUp()
 		return handler.HandledNoCmd
 	case keymap.ActionVolumeDown:
-		m.Core.Playback().AdjustVolume(-0.10)
+		m.Core.Playback().VolumeDown()
 		return handler.HandledNoCmd
 	case keymap.ActionToggleMute:
 		m.Core.Playback().ToggleMute()

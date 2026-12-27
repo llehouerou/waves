@@ -147,13 +147,13 @@ func TestPersistence_VolumeSurvivesARestart(t *testing.T) {
 	pb := first.Playback()
 
 	for range 3 {
-		pb.AdjustVolume(-0.10)
+		pb.VolumeDown()
 	}
-	if got := pb.Volume(); got != 0.7 {
-		t.Fatalf("volume = %v, want 0.7", got)
+	if got := pb.Volume(); !volumeIsThreeDown(got) {
+		t.Fatalf("volume = %v, want 0.729", got)
 	}
-	if mock.Volume() != 0.7 {
-		t.Errorf("player volume = %v, want 0.7", mock.Volume())
+	if got := mock.Volume(); !volumeIsThreeDown(got) {
+		t.Errorf("player volume = %v, want 0.729", got)
 	}
 	pb.ToggleMute()
 	if !pb.Muted() {
@@ -164,11 +164,11 @@ func TestPersistence_VolumeSurvivesARestart(t *testing.T) {
 	}
 
 	second, mock := newTestCore(t, Options{Database: database})
-	if got := second.Playback().Volume(); got != 0.7 || !second.Playback().Muted() {
-		t.Errorf("restored volume = %v muted = %v, want 0.7 muted", got, second.Playback().Muted())
+	if got := second.Playback().Volume(); !volumeIsThreeDown(got) || !second.Playback().Muted() {
+		t.Errorf("restored volume = %v muted = %v, want 0.729 muted", got, second.Playback().Muted())
 	}
-	if mock.Volume() != 0.7 || !mock.Muted() {
-		t.Errorf("player volume = %v muted = %v, want 0.7 muted", mock.Volume(), mock.Muted())
+	if got := mock.Volume(); !volumeIsThreeDown(got) || !mock.Muted() {
+		t.Errorf("player volume = %v muted = %v, want 0.729 muted", got, mock.Muted())
 	}
 }
 
@@ -176,7 +176,7 @@ func TestPersistence_VolumeIsSavedAsItChanges(t *testing.T) {
 	c, _ := newTestCore(t, Options{})
 	mgr := c.state
 
-	c.Playback().AdjustVolume(-0.10)
+	c.Playback().VolumeDown()
 
 	eventually(t, "the volume is saved", func() bool {
 		saved, err := mgr.GetVolume()
@@ -187,12 +187,42 @@ func TestPersistence_VolumeIsSavedAsItChanges(t *testing.T) {
 	})
 }
 
-func TestAdjustVolume_Unmutes(t *testing.T) {
+// The steps are a share of the level: a tenth of the range at the top, one
+// percent near silence, and no press that leaves the level as it is.
+func TestVolumeSteps_AreEvenInWhatIsHeard(t *testing.T) {
+	c, mock := newTestCore(t, Options{})
+	pb := c.Playback()
+
+	pb.VolumeDown()
+	if got := pb.Volume(); got != 0.9 {
+		t.Errorf("volume after one step down from the top = %v, want 0.9", got)
+	}
+	pb.VolumeDown()
+	if got := pb.Volume(); got != 0.81 {
+		t.Errorf("volume after two steps down = %v, want 0.81", got)
+	}
+
+	mock.SetVolume(0.02) // what a desktop widget left: near silence
+	pb.VolumeDown()
+	if got := pb.Volume(); got != 0.01 {
+		t.Errorf("volume after one step down at 2%% = %v, want 0.01", got)
+	}
+	pb.VolumeDown()
+	if got := pb.Volume(); got != 0 {
+		t.Errorf("volume after two steps down at 2%% = %v, want 0", got)
+	}
+	pb.VolumeUp()
+	if got := pb.Volume(); got != 0.01 {
+		t.Errorf("volume after one step up from silence = %v, want 0.01", got)
+	}
+}
+
+func TestVolumeDown_Unmutes(t *testing.T) {
 	c, _ := newTestCore(t, Options{})
 	pb := c.Playback()
 	pb.ToggleMute()
 
-	pb.AdjustVolume(-0.10)
+	pb.VolumeDown()
 
 	if pb.Muted() {
 		t.Error("still muted after a volume change")

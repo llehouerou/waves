@@ -127,14 +127,42 @@ func (p *Playback) Muted() bool {
 	return p.core.player.Muted()
 }
 
-// AdjustVolume changes the volume by delta, and unmutes.
-func (p *Playback) AdjustVolume(delta float64) {
+// The volume steps are a share of the level, not a share of the range: a press
+// costs a tenth of the range at the top, as it does today, and shrinks as the
+// level falls, down to one percent near silence. A tenth of the range at the
+// bottom was a jump in what is heard; one percent is the smallest change the
+// player bar shows.
+const (
+	// volumeStepShare is the share of the level a step leaves behind: 0.9 keeps a
+	// tenth of the range at the top and shrinks the step as the level falls.
+	volumeStepShare = 0.9
+	// volumeStepFloor is the smallest step, one percent: below it the steps would
+	// shrink to nothing and silence would take many presses.
+	volumeStepFloor = 0.01
+)
+
+// VolumeUp raises the volume one step, and unmutes.
+func (p *Playback) VolumeUp() { p.stepVolume(+1) }
+
+// VolumeDown lowers the volume one step, and unmutes.
+func (p *Playback) VolumeDown() { p.stepVolume(-1) }
+
+// stepVolume moves the volume one step in the direction given, by a share of the
+// level it is at, and unmutes the sound: a press near silence is one percent and
+// a press at the top is a tenth of the range. The level is kept as the step
+// leaves it, to the last bit: nothing in the core rounds it, the player bar
+// rounds the percent it draws.
+func (p *Playback) stepVolume(direction int) {
 	pl := p.core.player
 	if pl.Muted() {
 		pl.SetMuted(false)
 	}
-	// Rounded to the percent: steps of 0.1 would otherwise drift to 0.7000001.
-	pl.SetVolume(math.Round((pl.Volume()+delta)*100) / 100)
+
+	level := pl.Volume()
+	step := math.Max(volumeStepFloor, (1-volumeStepShare)*level)
+	// SetVolume clamps the level to 0 and 1: the floor step at the bottom runs
+	// past silence.
+	pl.SetVolume(level + float64(direction)*step)
 	mark(p.core.volumeDirty)
 	p.core.volumeChanged()
 }

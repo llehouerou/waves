@@ -209,7 +209,7 @@ Press `?` at any time to show the keybinding help popup.
 | `v` | Toggle player display |
 | `R` | Cycle repeat mode (off/all/one/radio) |
 | `S` | Toggle shuffle |
-| `+` / `-` | Volume +/-10% |
+| `+` / `-` | Volume up/down one step (a tenth at the top, one percent near silence) |
 | `M` | Toggle mute |
 | `Shift+Left/Right` | Seek -/+5 seconds |
 | `Alt+Shift+Left/Right` | Seek -/+15 seconds |
