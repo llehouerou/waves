@@ -39,9 +39,9 @@ type Service interface {
 	// Queue position control (without playback); each emits QueueChange
 	QueueMoveTo(index int) *Track // Move queue position to index, returns track
 	// SkipTo and SkipNext move the queue position as QueueMoveTo does, to index
-	// or to the next track (respecting modes). With the player playing or
-	// paused, they return the version of the skip, the entry moved to left for
-	// StartSkipped; otherwise 0, no start pending.
+	// or to the next track (as Next does: repeat one does not hold it). With
+	// the player playing or paused, they return the version of the skip, the
+	// entry moved to left for StartSkipped; otherwise 0, no start pending.
 	SkipTo(index int) int
 	SkipNext() int
 	// StartSkipped starts the entry the skip of that version left, as Play

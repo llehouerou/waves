@@ -2,6 +2,7 @@
 package app
 
 import (
+	"slices"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -73,6 +74,21 @@ func TestIntegration_QueuePlaybackFlow(t *testing.T) {
 		m, _ = updateModel(t, m, keyMsg("pgdown"))
 		if m.Core.Playback().QueueCurrentIndex() != 1 {
 			t.Errorf("after pgdown: index = %d, want 1", m.Core.Playback().QueueCurrentIndex())
+		}
+	})
+
+	t.Run("pgdown moves past the repeated track in repeat one", func(t *testing.T) {
+		m, mock := playingABC(t)
+		m.Core.Playback().SetRepeatMode(core.RepeatOne)
+
+		m, cmd := updateModel(t, m, keyMsg("pgdown"))
+		m, _ = updateModel(t, m, skipTimeout(t, cmd))
+
+		if m.Core.Playback().QueueCurrentIndex() != 1 {
+			t.Errorf("after pgdown: index = %d, want 1", m.Core.Playback().QueueCurrentIndex())
+		}
+		if got := mock.PlayCalls(); !slices.Equal(got, []string{"/a.mp3", "/b.mp3"}) {
+			t.Errorf("PlayCalls = %v, want [/a.mp3 /b.mp3]", got)
 		}
 	})
 

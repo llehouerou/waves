@@ -247,3 +247,66 @@ func TestSkip_FailedStartIsReturned(t *testing.T) {
 		t.Errorf("StartSkipped = %v, want %v", err, errUnreadable)
 	}
 }
+
+// Repeat one only replays a track that ends by itself: asked for, the next
+// track is the one that follows, the first one after the last, and the mode
+// stays.
+func TestRepeatOne_AskedForTheNextTrackMovesOn(t *testing.T) {
+	asks := map[string]func(*testing.T, Service){
+		"next":      func(t *testing.T, s Service) { must(t, s.Next()) },
+		"skip next": func(t *testing.T, s Service) { must(t, s.StartSkipped(s.SkipNext())) },
+	}
+	queues := map[string]struct {
+		paths      []string
+		from, want int
+	}{
+		"middle":    {[]string{testSvcPathA, testSvcPathB, testSvcPathC}, 0, 1},
+		"last":      {[]string{testSvcPathA, testSvcPathB, testSvcPathC}, 2, 0},
+		"one track": {[]string{testSvcPathA}, 0, 0},
+	}
+	for askName, ask := range asks {
+		for queueName, tc := range queues {
+			t.Run(askName+", "+queueName, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					svc, p := playingService(t, playlist.RepeatOne, tc.from, tc.paths...)
+					played, asked := tc.paths[tc.from], tc.paths[tc.want]
+
+					ask(t, svc)
+
+					expectPlayCalls(t, p, played, asked)
+					if got := svc.QueueCurrentIndex(); got != tc.want {
+						t.Errorf("index = %d, want %d", got, tc.want)
+					}
+					if got := svc.RepeatMode(); got != RepeatOne {
+						t.Errorf("mode = %v, want RepeatOne", got)
+					}
+					// The track asked for repeats once it ends by itself.
+					finish(p)
+					expectPlayCalls(t, p, played, asked, asked)
+				})
+			})
+		}
+	}
+}
+
+// The player preloads the entry skipped to, which repeats: starting it by
+// itself before the delay is over is that entry's start.
+func TestRepeatOne_GaplessSelfStartDuringASkipStartsTheEntrySkippedTo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc, p := playingService(t, playlist.RepeatOne, 0, testSvcPathA, testSvcPathB)
+
+		v := svc.SkipNext()
+		preload := p.PreloadFunc()()
+		if preload != testSvcPathB {
+			t.Fatalf("preload = %q, want %q", preload, testSvcPathB)
+		}
+		p.SimulateGaplessSwitch(preload)
+		synctest.Wait()
+		must(t, svc.StartSkipped(v))
+
+		expectPlayCalls(t, p, testSvcPathA)
+		if got := svc.QueueCurrentIndex(); got != 1 {
+			t.Errorf("index = %d, want 1", got)
+		}
+	})
+}

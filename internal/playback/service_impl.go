@@ -222,8 +222,8 @@ func (s *serviceImpl) QueueHasNext() bool {
 	return s.queue.HasNext()
 }
 
-// QueuePeekNext returns the next track without advancing the queue.
-// Returns nil if there is no next track.
+// QueuePeekNext returns the track that follows if the current one ends, without
+// advancing the queue. Returns nil if there is none, or if it cannot be known.
 func (s *serviceImpl) QueuePeekNext() *Track {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -372,12 +372,12 @@ func (s *serviceImpl) walkHistory(walk func() bool) bool {
 	return true
 }
 
-// SkipNext advances the queue position (respecting repeat/shuffle modes)
+// SkipNext moves the queue position to the next track asked for, as Next does,
 // without starting playback, as SkipTo does for an index.
 func (s *serviceImpl) SkipNext() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.skipLocked(s.queue.Next)
+	return s.skipLocked(s.queue.SkipNext)
 }
 
 // SkipTo moves the queue position to index without starting playback. When
@@ -991,7 +991,8 @@ func (s *serviceImpl) Toggle() error {
 	return nil
 }
 
-// Next advances to the next track in the queue.
+// Next advances to the next track in the queue, leaving even in repeat one the
+// track that would replay if it ended.
 // If the player was active (playing or paused), it starts playing the new track.
 // With nothing to move to (the end of the queue with repeat off or radio, or no
 // current track), it stops an active player and emits StateChange; that runs
@@ -1002,7 +1003,7 @@ func (s *serviceImpl) Next() error {
 
 	wasActive := s.isActiveLocked()
 	err := s.applyTransition(transition{
-		move:        s.queue.Next,
+		move:        s.queue.SkipNext,
 		shouldStart: func() bool { return wasActive },
 		onExhausted: func() {
 			if wasActive {

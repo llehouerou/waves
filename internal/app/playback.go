@@ -41,8 +41,8 @@ func (m *Model) JumpToQueueIndex(index int) tea.Cmd {
 	return trackSkipTimeout(version)
 }
 
-// AdvanceToNextTrack advances to the next track respecting shuffle/repeat modes,
-// started as JumpToQueueIndex starts its track.
+// AdvanceToNextTrack advances to the next track, respecting shuffle and leaving
+// a track repeat one would replay, started as JumpToQueueIndex starts its track.
 func (m *Model) AdvanceToNextTrack() tea.Cmd {
 	// Nothing to move to: the cursor stays where the user browsed to.
 	if !m.Core.Playback().QueueHasNext() {

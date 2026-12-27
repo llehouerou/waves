@@ -56,6 +56,11 @@ starts, and only if no stop, other **track start**, move of the queue position
 or removal of its entry came first.
 _Avoid_: pending track, delayed jump.
 
+**Repeat one** — the repeat mode that decides only what follows a track that
+ends by itself: that track again. A next track asked for (`Next`, or a **skip**
+to it: `PgDown`, MPRIS `Next`) is the one that follows in the queue, a random
+one with shuffle, the first one after the last, and the mode stays on.
+
 **Gapless self-start** — the player moving to the next track by itself, without
 being told. It makes a finished track ambiguous: the player is Playing either
 way, and repeat-one or a duplicated queue entry start the same path again.
