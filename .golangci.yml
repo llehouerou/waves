@@ -10,6 +10,7 @@ linters:
     - exhaustive
     - exptostd
     - fatcontext
+    - forbidigo
     - forcetypeassert
     - goconst
     - gocritic
@@ -30,6 +31,12 @@ linters:
     - unparam
     - usestdlibvars
   settings:
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^tea\.(KeyPressMsg|KeyMsg|Key)\.(String|Keystroke)$
+          pkg: ^charm\.land/bubbletea/v2$
+          msg: read keys with keymap.Canonical, which reads them by position on any keyboard layout
     gocritic:
       disabled-checks:
         - hugeParam
@@ -59,6 +66,14 @@ linters:
       - path: _test\.go
         linters:
           - goconst
+      # Tests may name keys as they like.
+      - path: _test\.go
+        linters:
+          - forbidigo
+      # keymap.Canonical is where the raw key is read.
+      - path: internal/keymap/layout\.go
+        linters:
+          - forbidigo
     paths:
       - third_party$
       - builtin$

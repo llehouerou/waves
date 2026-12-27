@@ -34,7 +34,6 @@ func TestCanonical_LayoutCharacters(t *testing.T) {
 		{"Russian favorite", press('А'), "F"},
 		{"Russian with ctrl", held('ф', tea.ModCtrl), "ctrl+a"},
 		{"Russian undo", held('я', tea.ModCtrl), "ctrl+z"},
-		{"Russian search", press('.'), "/"},
 	}
 
 	for _, tt := range tests {
@@ -47,8 +46,9 @@ func TestCanonical_LayoutCharacters(t *testing.T) {
 }
 
 // What the US layout types is left as it is: the bindings are written in it.
+// "." is typed on every layout and must not open the search, bound to "/".
 func TestCanonical_USCharacters(t *testing.T) {
-	for _, r := range "abcdefghijklmnopqrstuvwxyz" {
+	for _, r := range "abcdefghijklmnopqrstuvwxyz./" {
 		if got := Canonical(press(r)); got != string(r) {
 			t.Errorf("Canonical(%q) = %q, want %q", r, got, string(r))
 		}

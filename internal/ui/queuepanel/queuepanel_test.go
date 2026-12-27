@@ -233,3 +233,17 @@ func TestCursorKeys_MoveOneLine(t *testing.T) {
 		})
 	}
 }
+
+// "ч" is on the key of "x", the select key, on a Russian keyboard.
+func TestRussianLayout_SelectKeyMarksTheRow(t *testing.T) {
+	q := newTestQueue(testTrack("A", "x"), testTrack("B", "x"))
+	m := New(testService(t, q))
+	m.SetSize(60, 10)
+	m.SetFocused(true)
+
+	m, _ = m.Update(testutil.Key("ч"))
+
+	if line := testutil.FindLine(stripANSI(m.View()), " A "); !strings.Contains(line, "●") {
+		t.Errorf("A is not marked: %q", line)
+	}
+}

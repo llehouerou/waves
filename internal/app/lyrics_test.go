@@ -37,4 +37,11 @@ func TestLyrics_ThePopupShowsWhatTheCoreFetches(t *testing.T) {
 	if view := testutil.StripANSI(pop.View()); !strings.Contains(view, "You can't get away") || !strings.Contains(view, "From Canada") {
 		t.Errorf("the popup does not show the lyrics of the track:\n%s", view)
 	}
+
+	// A key the popup passes through, read by position: "К" is on the key of "R".
+	repeat := pb.RepeatMode()
+	m = press(t, m, "К")
+	if pb.RepeatMode() == repeat {
+		t.Errorf("repeat mode is still %v", repeat)
+	}
 }

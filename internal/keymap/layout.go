@@ -28,6 +28,9 @@ func Canonical(msg tea.KeyPressMsg) string {
 // positions maps the character a layout types on a key to the character the
 // binding is written with. Only the keys whose character differs from the US
 // layout are listed.
+//
+// Only the Russian layout is supported. A table per layout would not do: the
+// same Cyrillic character sits on different keys in different Cyrillic layouts.
 var positions = func() map[rune]rune {
 	m := make(map[rune]rune)
 	add := func(layout, us string) {
@@ -43,9 +46,6 @@ var positions = func() map[rune]rune {
 	add("йцукенгшщз", "qwertyuiop")
 	add("фывапролд", "asdfghjkl")
 	add("ячсмить", "zxcvbnm")
-
-	// The key the US layout has "/" on types "." on a Russian keyboard.
-	m['.'] = '/'
 
 	return m
 }()
