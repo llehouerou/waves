@@ -230,3 +230,25 @@ func newPlaybackTestModel(t testing.TB) *Model {
 		loadingState: loadingDone,
 	}
 }
+
+// Volume up is on + and on =, so it needs no shift; - lowers it.
+func TestVolumeKeys_RaiseAndLowerTheVolume(t *testing.T) {
+	m := newIntegrationTestModel(t)
+	m.loadingState = loadingDone
+	m.Core.Playback().AdjustVolume(-0.5) // room to raise it
+
+	m, _ = updateModel(t, m, keyMsg("="))
+	if got := m.Core.Playback().Volume(); got != 0.6 {
+		t.Errorf("volume after = = %v, want 0.6", got)
+	}
+
+	m, _ = updateModel(t, m, keyMsg("+"))
+	if got := m.Core.Playback().Volume(); got != 0.7 {
+		t.Errorf("volume after + = %v, want 0.7", got)
+	}
+
+	m, _ = updateModel(t, m, keyMsg("-"))
+	if got := m.Core.Playback().Volume(); got != 0.6 {
+		t.Errorf("volume after - = %v, want 0.6", got)
+	}
+}
