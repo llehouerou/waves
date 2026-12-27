@@ -239,8 +239,8 @@ func TestRestoreQueue(t *testing.T) {
 // when no track starts.
 func TestPositionMoves_EmitQueueChange(t *testing.T) {
 	moves := map[string]func(Service){
-		"move to": func(s Service) { s.QueueMoveTo(1) },
-		"advance": func(s Service) { s.QueueAdvance() },
+		"move to":   func(s Service) { s.QueueMoveTo(1) },
+		"skip next": func(s Service) { s.SkipNext() },
 	}
 	for name, move := range moves {
 		t.Run(name, func(t *testing.T) {

@@ -32,7 +32,7 @@ import (
 )
 
 // eventBuffer is how many events a client may leave unread before the core
-// drops new ones rather than wait for it.
+// drops new ones rather than wait for it; only the end of an export waits.
 const eventBuffer = 64
 
 // Options are what a client gives the core: where its data is, and what the
@@ -314,7 +314,8 @@ func (c *Core) Lyrics() *Lyrics {
 //
 // An event is a hint that something changed: a client that falls eventBuffer
 // events behind loses the newest ones, so it must re-read what it shows
-// through queries rather than rebuild its state from the events alone.
+// through queries rather than rebuild its state from the events alone. The
+// exception is ExportFinished, which no query gives back: it waits for room.
 func (c *Core) Events() <-chan Event {
 	return c.events
 }
@@ -338,7 +339,8 @@ func (c *Core) Close() error {
 		// An import or a retag ends after the file it is on, a scan after
 		// the files it is reading, removing no track: the database must
 		// still be there for them. An export ends after the copy it is on,
-		// at once when it is converting: no file is left half written.
+		// at once when it is converting: no file is left half written. One
+		// whose end waits for room in the event stream stops waiting.
 		// A refresh of the new releases ends at once, a warm-up too, leaving
 		// its requests to Last.fm in flight: what they bring is written
 		// nowhere. A pass over the pending scrobbles ends after the one it

@@ -2,7 +2,9 @@ package core
 
 import (
 	"errors"
+	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -187,33 +189,49 @@ func TestPersistence_VolumeIsSavedAsItChanges(t *testing.T) {
 	})
 }
 
-// The steps are a share of the level: a tenth of the range at the top, one
-// percent near silence, and no press that leaves the level as it is.
-func TestVolumeSteps_AreEvenInWhatIsHeard(t *testing.T) {
+// The steps down from the top reach silence, never showing the same percent
+// twice, and from the last one heard the steps up come back through the same
+// levels.
+func TestVolumeSteps_UpUndoesDown(t *testing.T) {
 	c, mock := newTestCore(t, Options{})
 	pb := c.Playback()
 
-	pb.VolumeDown()
-	if got := pb.Volume(); got != 0.9 {
-		t.Errorf("volume after one step down from the top = %v, want 0.9", got)
-	}
-	pb.VolumeDown()
-	if got := pb.Volume(); got != 0.81 {
-		t.Errorf("volume after two steps down = %v, want 0.81", got)
+	levels := []float64{pb.Volume()}
+	for pb.Volume() > 0 && len(levels) < 100 {
+		pb.VolumeDown()
+		levels = append(levels, pb.Volume())
 	}
 
-	mock.SetVolume(0.02) // what a desktop widget left: near silence
-	pb.VolumeDown()
-	if got := pb.Volume(); got != 0.01 {
-		t.Errorf("volume after one step down at 2%% = %v, want 0.01", got)
+	shown := make([]int, 0, len(levels))
+	for _, level := range levels {
+		shown = append(shown, int(math.Round(level*100)))
 	}
-	pb.VolumeDown()
-	if got := pb.Volume(); got != 0 {
-		t.Errorf("volume after two steps down at 2%% = %v, want 0", got)
+	want := []int{
+		100, 90, 81, 73, 66, 59, 53, 48, 43, 39, 35, 31, 28, 25, 23, 21, 19, 17, 15, 14, 12, 11,
+		10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0,
 	}
-	pb.VolumeUp()
-	if got := pb.Volume(); got != 0.01 {
-		t.Errorf("volume after one step up from silence = %v, want 0.01", got)
+	if !slices.Equal(shown, want) {
+		t.Errorf("percents down = %v, want %v", shown, want)
+	}
+	lastHeard := len(levels) - 2
+	mock.SetVolume(levels[lastHeard])
+	for i := lastHeard - 1; i >= 0; i-- {
+		pb.VolumeUp()
+		if got := pb.Volume(); math.Abs(got-levels[i]) > 1e-9 {
+			t.Fatalf("step up to %v, want %v back", got, levels[i])
+		}
+	}
+}
+
+// A level the player bar shows as 0% is silence, wherever the steps came from.
+func TestVolumeDown_LeavesNoSoundAtZeroPercent(t *testing.T) {
+	c, mock := newTestCore(t, Options{})
+	for _, from := range []float64{0.014, 0.012, 0.005, 0.001, 0} { // set over MPRIS
+		mock.SetVolume(from)
+		c.Playback().VolumeDown()
+		if got := c.Playback().Volume(); got != 0 {
+			t.Errorf("volume one step down from %v = %v, want 0", from, got)
+		}
 	}
 }
 

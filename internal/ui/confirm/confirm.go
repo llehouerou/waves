@@ -5,6 +5,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/styles"
@@ -106,7 +107,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 }
 
 func (m *Model) handleMultiOptionKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "up", "k":
 		if m.selectedOption > 0 {
 			m.selectedOption--
@@ -136,7 +137,7 @@ func (m *Model) handleMultiOptionKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd)
 }
 
 func (m *Model) handleYesNoKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "enter", "y", "Y":
 		m.active = false
 		ctx := m.context

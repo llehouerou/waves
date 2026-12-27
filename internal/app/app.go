@@ -55,8 +55,6 @@ type Model struct {
 	MusicBrainz          config.MusicBrainzConfig // MusicBrainz configuration
 	LastSeekTime         time.Time
 	LastVolumeScrollTime time.Time // Debounce for mouse wheel volume control
-	PendingTrackIdx      int
-	TrackSkipVersion     int
 	// Tick lifecycle (issue #28): tickGen is the only currently-valid tick
 	// generation; tickRunning is true while a chain is alive. Together they
 	// guarantee at most one live 1s tick chain. Mutate only via tick.go.
@@ -80,6 +78,12 @@ type Model struct {
 	// Notifications (temporary messages with independent timeouts)
 	Notifications      []Notification
 	nextNotificationID int64
+	// queueRequests are the queue actions not applied yet, in the order asked
+	// (see queue_requests.go).
+	queueRequests       []queueRequest
+	lastQueueRequestID  int
+	readingNotification int64 // the "Reading folder…" notification, 0 when not shown
+
 	// pendingNotifications wait for the normal UI: the loading screen has no
 	// message bar.
 	pendingNotifications []string

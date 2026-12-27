@@ -5,11 +5,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/llehouerou/waves/releases"><img src="https://img.shields.io/github/v/release/llehouerou/waves" alt="Release"></a>
-  <a href="https://search.nixos.org/packages?channel=unstable&query=waves"><img src="https://img.shields.io/badge/nixpkgs-unstable-blue" alt="nixpkgs unstable"></a>
-  <a href="https://aur.archlinux.org/packages/waves-bin"><img src="https://img.shields.io/aur/version/waves-bin" alt="AUR"></a>
-  <a href="https://github.com/llehouerou/waves/blob/main/LICENSE"><img src="https://img.shields.io/github/license/llehouerou/waves" alt="License"></a>
-  <a href="https://github.com/llehouerou/waves/actions/workflows/ci.yaml"><img src="https://img.shields.io/github/actions/workflow/status/llehouerou/waves/ci.yaml?branch=main&label=ci" alt="CI"></a>
+  <a href="https://github.com/llehouerou/waves/actions/workflows/ci.yaml"><img src="https://github.com/llehouerou/waves/actions/workflows/ci.yaml/badge.svg?branch=main" alt="CI"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/llehouerou/waves/releases">Releases</a> ·
+  <a href="https://search.nixos.org/packages?channel=unstable&query=waves">nixpkgs</a> ·
+  <a href="https://aur.archlinux.org/packages/waves-bin">AUR</a> ·
+  <a href="https://github.com/llehouerou/waves/blob/main/LICENSE">GPL-3.0</a>
 </p>
 
 <p align="center">
@@ -167,6 +170,8 @@ Each run uses a temporary home and two generated FLAC tracks. Press `F2`, select
 
 Press `?` at any time to show the keybinding help popup.
 
+The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by key position.
+
 ### Global
 
 | Key | Action |
@@ -209,12 +214,15 @@ Press `?` at any time to show the keybinding help popup.
 | `v` | Toggle player display |
 | `R` | Cycle repeat mode (off/all/one/radio) |
 | `S` | Toggle shuffle |
-| `+` / `-` | Volume up/down one step (a tenth at the top, one percent near silence) |
+| `+`, `=` / `-` | Volume up/down one step: a tenth of the current level, at least 1% |
 | `M` | Toggle mute |
 | `Shift+Left/Right` | Seek -/+5 seconds |
 | `Alt+Shift+Left/Right` | Seek -/+15 seconds |
 | `PgDown` / `PgUp` | Next/previous track |
 | `Home` / `End` | First/last track |
+
+Repeat one replays a track that ends by itself; `PgDown` and the media keys still
+move on.
 
 ### Navigator
 

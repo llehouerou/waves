@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/llehouerou/waves/internal/errmsg"
@@ -75,7 +74,9 @@ type playbackAPI interface {
 	SeekTo(position time.Duration) error
 	JumpTo(index int) error
 
-	QueueAdvance() *Track
+	SkipTo(index int) int
+	SkipNext() int
+	StartSkipped(version int) error
 	QueueMoveTo(index int) *Track
 	AddTracks(tracks ...Track)
 	ReplaceTracks(tracks ...Track) *Track
@@ -84,6 +85,7 @@ type playbackAPI interface {
 	ClearQueue()
 	Undo() bool
 	Redo() bool
+	CommandCount() uint64
 
 	State() State
 	IsPlaying() bool
@@ -127,42 +129,36 @@ func (p *Playback) Muted() bool {
 	return p.core.player.Muted()
 }
 
-// The volume steps are a share of the level, not a share of the range: a press
-// costs a tenth of the range at the top, as it does today, and shrinks as the
-// level falls, down to one percent near silence. A tenth of the range at the
-// bottom was a jump in what is heard; one percent is the smallest change the
-// player bar shows.
+// A volume step is a share of the level: the level is the gain, so a fixed step
+// is hardly heard at the top and a jump at the bottom.
 const (
-	// volumeStepShare is the share of the level a step leaves behind: 0.9 keeps a
-	// tenth of the range at the top and shrinks the step as the level falls.
-	volumeStepShare = 0.9
-	// volumeStepFloor is the smallest step, one percent: below it the steps would
-	// shrink to nothing and silence would take many presses.
-	volumeStepFloor = 0.01
+	volumeStepShare = 0.1
+	volumeStepFloor = 0.01 // the smallest change the player bar shows
 )
 
-// VolumeUp raises the volume one step, and unmutes.
-func (p *Playback) VolumeUp() { p.stepVolume(+1) }
+// VolumeUp raises the volume one step, the one VolumeDown took, and unmutes.
+func (p *Playback) VolumeUp() {
+	level := p.Volume()
+	p.setVolume(max(level/(1-volumeStepShare), level+volumeStepFloor))
+}
 
 // VolumeDown lowers the volume one step, and unmutes.
-func (p *Playback) VolumeDown() { p.stepVolume(-1) }
+func (p *Playback) VolumeDown() {
+	level := p.Volume()
+	level = min(level*(1-volumeStepShare), level-volumeStepFloor)
+	if level < volumeStepFloor/2 {
+		level = 0 // the player bar shows 0%: no sound may be left
+	}
+	p.setVolume(level)
+}
 
-// stepVolume moves the volume one step in the direction given, by a share of the
-// level it is at, and unmutes the sound: a press near silence is one percent and
-// a press at the top is a tenth of the range. The level is kept as the step
-// leaves it, to the last bit: nothing in the core rounds it, the player bar
-// rounds the percent it draws.
-func (p *Playback) stepVolume(direction int) {
+// setVolume sets the volume, which the player keeps between 0 and 1, and unmutes.
+func (p *Playback) setVolume(level float64) {
 	pl := p.core.player
 	if pl.Muted() {
 		pl.SetMuted(false)
 	}
-
-	level := pl.Volume()
-	step := math.Max(volumeStepFloor, (1-volumeStepShare)*level)
-	// SetVolume clamps the level to 0 and 1: the floor step at the bottom runs
-	// past silence.
-	pl.SetVolume(level + float64(direction)*step)
+	pl.SetVolume(level)
 	mark(p.core.volumeDirty)
 	p.core.volumeChanged()
 }

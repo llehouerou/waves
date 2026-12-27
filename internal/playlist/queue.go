@@ -95,19 +95,23 @@ func (q *PlayingQueue) ToggleShuffle() bool {
 	return q.shuffle
 }
 
-// Next advances to the next track and returns it.
-// Respects repeat mode and shuffle settings.
-// Returns nil if there is no next track (and repeat is off).
+// Next advances past a track that ended and returns the one that follows: the
+// same one in repeat one, else as SkipNext does.
+func (q *PlayingQueue) Next() *Track {
+	if q.repeatMode == RepeatOne {
+		return q.Current() // nil when no track is current
+	}
+	return q.SkipNext()
+}
+
+// SkipNext advances to the next track asked for and returns it: a random one
+// with shuffle, the first one after the last in repeat all and repeat one.
+// Returns nil if there is no next track.
 // Returns nil when no track is current (index -1), as HasNext and PeekNext do:
 // a queue whose current track was removed does not resume at the first one.
-func (q *PlayingQueue) Next() *Track {
+func (q *PlayingQueue) SkipNext() *Track {
 	if q.playlist.Len() == 0 || q.currentIndex < 0 {
 		return nil
-	}
-
-	// Repeat One: stay on current track
-	if q.repeatMode == RepeatOne {
-		return q.Current()
 	}
 
 	// Shuffle: pick random track (different from current if possible)
@@ -128,7 +132,7 @@ func (q *PlayingQueue) Next() *Track {
 	}
 
 	// At end of queue
-	if q.repeatMode == RepeatAll {
+	if q.repeatMode == RepeatAll || q.repeatMode == RepeatOne {
 		return q.moveTo(0)
 	}
 
@@ -148,7 +152,7 @@ func (q *PlayingQueue) HasNext() bool {
 	return q.currentIndex < q.playlist.Len()-1
 }
 
-// PeekNext returns the next track without advancing the queue.
+// PeekNext returns the track Next would move to, without advancing the queue.
 // Returns nil if there is no next track.
 func (q *PlayingQueue) PeekNext() *Track {
 	if q.playlist.Len() == 0 || q.currentIndex < 0 {

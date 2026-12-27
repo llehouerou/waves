@@ -49,6 +49,15 @@ func TestHelpBindings_CloseWithQ(t *testing.T) {
 	assertClosed(t, h)
 }
 
+// "й" is on the key of "q" on a Russian keyboard.
+func TestHelpBindings_CloseWithRussianQ(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("й")
+
+	assertClosed(t, h)
+}
+
 func TestHelpBindings_CloseWithQuestionMark(t *testing.T) {
 	h := newTestHelpPopup([]string{"global"})
 

@@ -122,7 +122,8 @@ func (e *Exports) Tracks(trackIDs []int64) ([]ExportTrack, error) {
 
 // Start starts an export and returns at once, with the ID its events carry.
 // The core copies each track under the target, or converts it:
-// ExportProgressed follows it and ExportFinished ends it.
+// ExportProgressed follows it and ExportFinished ends it, which the core
+// holds on to until the client has room for it or Close begins.
 //
 // Several exports can run at once.
 func (e *Exports) Start(req ExportRequest) (id int64, err error) {
@@ -165,7 +166,7 @@ func (e *Exports) Start(req ExportRequest) (id int64, err error) {
 		if e.core.stopping() {
 			return // cut short by Close: not an export that ended
 		}
-		e.core.emit(ExportFinished{
+		e.reportFinished(ExportFinished{
 			ID:     id,
 			Target: name,
 			Artist: artist,
@@ -177,6 +178,17 @@ func (e *Exports) Start(req ExportRequest) (id int64, err error) {
 		})
 	})
 	return id, nil
+}
+
+// reportFinished sends the end of an export, waiting for room in the event
+// stream until Close begins: a client cannot read it back. Close ends the
+// stream only once the export's work is done, so the send is safe outside
+// emitMu.
+func (e *Exports) reportFinished(result ExportFinished) {
+	select {
+	case e.core.events <- result:
+	case <-e.core.stop:
+	}
 }
 
 // root is the folder a target exports under: its own for a folder of this

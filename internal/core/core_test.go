@@ -149,8 +149,7 @@ func expectNoCallFor(t *testing.T, calls <-chan lastfmtest.Call, method string, 
 }
 
 // volumeIsThreeDown reports whether a level is where three steps down from the
-// top land: a step is a share of the level, so it is 0.9 cubed, which the float
-// arithmetic does not write as 0.729 exactly.
+// top land: 0.9 cubed, but for the last bits.
 func volumeIsThreeDown(got float64) bool { return math.Abs(got-0.729) < 1e-9 }
 
 // eventually waits for cond to hold, failing the test if it never does.

@@ -95,11 +95,12 @@ func (m Model) handlePlaybackMsg(msg PlaybackMessage) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// handleTrackSkipTimeout handles the debounced track skip after rapid key presses.
+// handleTrackSkipTimeout starts the track of the skip the timeout waited for,
+// unless the playback service says another skip or a start, Stop or move
+// came since.
 func (m Model) handleTrackSkipTimeout(msg TrackSkipTimeoutMsg) (tea.Model, tea.Cmd) {
-	if msg.Version == m.TrackSkipVersion {
-		cmd := m.PlayTrackAtIndex(m.PendingTrackIdx)
-		return m, cmd
+	if err := m.Core.Playback().StartSkipped(msg.Version); err != nil {
+		m.Popups.ShowOpError(errmsg.OpPlaybackStart, err)
 	}
 	return m, nil
 }

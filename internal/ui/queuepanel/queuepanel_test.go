@@ -27,8 +27,8 @@ func TestEditGestures_EmitIntents(t *testing.T) {
 		{"delete cursor track", 0, 1, nil, runes("d"), RemoveTracks{Indices: []int{1}}},
 		{"delete selection", 0, 3, []int{2, 0}, runes("d"), RemoveTracks{Indices: []int{0, 2}}},
 		{"keep only selected", 0, 0, []int{1, 3}, runes("D"), RemoveTracks{Indices: []int{0, 2}}},
-		{"clear except playing", 2, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 3}}},
-		{"clear with nothing playing", -1, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 2, 3}}},
+		{"clear except playing", 2, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 3}, Clear: true}},
+		{"clear with nothing playing", -1, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 2, 3}, Clear: true}},
 		// Bubble Tea reports shift+j as the rune J, never as "shift+j".
 		{"move cursor track down (J)", 0, 1, nil, runes("J"), MoveTracks{Indices: []int{1}, Delta: 1}},
 		{"move cursor track down (shift+down)", 0, 1, nil, tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift}, MoveTracks{Indices: []int{1}, Delta: 1}},
@@ -231,5 +231,19 @@ func TestCursorKeys_MoveOneLine(t *testing.T) {
 				t.Errorf("cursor after %s = %d, want 1", tt.up, pos)
 			}
 		})
+	}
+}
+
+// "ч" is on the key of "x", the select key, on a Russian keyboard.
+func TestRussianLayout_SelectKeyMarksTheRow(t *testing.T) {
+	q := newTestQueue(testTrack("A", "x"), testTrack("B", "x"))
+	m := New(testService(t, q))
+	m.SetSize(60, 10)
+	m.SetFocused(true)
+
+	m, _ = m.Update(testutil.Key("ч"))
+
+	if line := testutil.FindLine(stripANSI(m.View()), " A "); !strings.Contains(line, "●") {
+		t.Errorf("A is not marked: %q", line)
 	}
 }

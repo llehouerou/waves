@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/styles"
 )
@@ -114,7 +115,7 @@ func (p *SortingPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 		return p, nil
 	}
 
-	switch keyMsg.String() {
+	switch keymap.Canonical(keyMsg) {
 	case keyUp, "k":
 		if p.cursor > 0 {
 			p.cursor--

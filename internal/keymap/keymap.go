@@ -78,7 +78,7 @@ var Bindings = []Binding{
 	{ActionShowLyrics, []string{"f y"}, "Show lyrics", ContextGlobal},
 
 	// Volume
-	{ActionVolumeUp, []string{"+"}, "Volume up one step", ContextPlayback},
+	{ActionVolumeUp, []string{"+", "="}, "Volume up one step", ContextPlayback},
 	{ActionVolumeDown, []string{"-"}, "Volume down one step", ContextPlayback},
 	{ActionToggleMute, []string{"M"}, "Toggle mute", ContextPlayback},
 

@@ -89,8 +89,7 @@ func TestHandlePlaybackKeys_Volume(t *testing.T) {
 	}
 
 	m.handlePlaybackKeys("+")
-	// A step is a share of the level, so up from 0.9 it is 0.09, not 0.1.
-	if got := pb.Volume(); got != 0.99 || pb.Muted() {
-		t.Errorf("after +: volume = %v muted = %v, want 0.99 unmuted", got, pb.Muted())
+	if got := pb.Volume(); got != 1 || pb.Muted() {
+		t.Errorf("after +: volume = %v muted = %v, want 1 unmuted", got, pb.Muted())
 	}
 }

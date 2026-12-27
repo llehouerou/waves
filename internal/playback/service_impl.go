@@ -60,6 +60,17 @@ type serviceImpl struct {
 	// that leaves a current track or an empty queue clears it.
 	currentRemoved bool
 
+	// skipVersion counts the skips (SkipTo, SkipNext) that left an entry to
+	// start; skipEntry is the entry the latest of them left, 0 when none is to
+	// start. A track start, Stop, a transition, QueueMoveTo, or an edit that
+	// leaves another entry current clears skipEntry, so a set skipEntry is the
+	// queue's current one. A track that finishes meanwhile starts it at once.
+	skipVersion int
+	skipEntry   playlist.EntryID
+
+	// commands counts what CommandCount says it does.
+	commands uint64
+
 	subs   []*Subscription
 	subsMu sync.RWMutex
 
@@ -214,8 +225,8 @@ func (s *serviceImpl) QueueHasNext() bool {
 	return s.queue.HasNext()
 }
 
-// QueuePeekNext returns the next track without advancing the queue.
-// Returns nil if there is no next track.
+// QueuePeekNext returns the track that follows if the current one ends, without
+// advancing the queue. Returns nil if there is none, or if it cannot be known.
 func (s *serviceImpl) QueuePeekNext() *Track {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -241,6 +252,7 @@ func (s *serviceImpl) AddTracks(tracks ...Track) {
 func (s *serviceImpl) ReplaceTracks(tracks ...Track) *Track {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	playlistTracks := TracksToPlaylist(tracks)
 	first := s.queue.Replace(playlistTracks...)
 	s.ranOut = false
@@ -256,6 +268,7 @@ func (s *serviceImpl) ReplaceTracks(tracks ...Track) *Track {
 func (s *serviceImpl) ClearQueue() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	s.queue.Clear()
 	s.ranOut = false
 	s.currentRemoved = false
@@ -341,6 +354,7 @@ func (s *serviceImpl) Redo() bool {
 func (s *serviceImpl) walkHistory(walk func() bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	hadCurrent := s.queue.CurrentIndex() >= 0
 	if !walk() {
 		return false
@@ -364,21 +378,57 @@ func (s *serviceImpl) walkHistory(walk func() bool) bool {
 	return true
 }
 
-// QueueAdvance advances the queue position (respecting repeat/shuffle modes)
-// without starting playback. Returns the track at the new position, or nil.
-// Emits QueueChange; TrackChange waits until Play() is called.
-func (s *serviceImpl) QueueAdvance() *Track {
+// SkipNext moves the queue position to the next track asked for, as Next does,
+// without starting playback, as SkipTo does for an index.
+func (s *serviceImpl) SkipNext() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.skipLocked(s.queue.SkipNext)
+}
+
+// SkipTo moves the queue position to index without starting playback. When
+// the player is playing or paused, it leaves the entry moved to for
+// StartSkipped and returns the skip's version; otherwise it returns 0. A move
+// that fails leaves everything, a skip still to start included, as it was.
+// Emits QueueChange; TrackChange waits until the track starts.
+func (s *serviceImpl) SkipTo(index int) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.skipLocked(func() *playlist.Track { return s.queue.JumpTo(index) })
+}
+
+// skipLocked is SkipTo and SkipNext, with s.mu held.
+func (s *serviceImpl) skipLocked(move func() *playlist.Track) int {
+	s.commands++
+	if move() == nil {
+		return 0
+	}
+	s.ranOut = false
+	s.skipEntry = 0
+	if s.isActiveLocked() {
+		s.skipVersion++
+		s.skipEntry = s.queue.EntryAt(s.queue.CurrentIndex())
+	}
+	s.queueChanged()
+	if s.skipEntry == 0 {
+		return 0
+	}
+	return s.skipVersion
+}
+
+// StartSkipped starts the entry the skip of that version left, as Play does,
+// when it is the latest skip and nothing cancelled or already started it: the
+// entry is then still the queue's current one, wherever an edit moved it.
+// Otherwise it does nothing.
+func (s *serviceImpl) StartSkipped(version int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	t := s.queue.Next()
-	if t == nil {
+	if version == 0 || version != s.skipVersion || s.skipEntry == 0 {
 		return nil
 	}
-	s.ranOut = false
-	s.queueChanged()
-	track := TrackFromPlaylist(*t)
-	return &track
+	s.skipEntry = 0
+	return s.playLocked()
 }
 
 // QueueMoveTo moves the queue position to the specified index
@@ -387,15 +437,29 @@ func (s *serviceImpl) QueueAdvance() *Track {
 func (s *serviceImpl) QueueMoveTo(index int) *Track {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	t := s.queue.JumpTo(index)
 	if t == nil {
 		return nil
 	}
 	s.ranOut = false
+	s.skipEntry = 0
 	s.queueChanged()
 	track := TrackFromPlaylist(*t)
 	return &track
+}
+
+// CommandCount counts the commands a user has that move playback or replace
+// the queue: Play, Pause, Resume, Toggle, Stop, Next, Previous, JumpTo, SkipTo,
+// SkipNext, QueueMoveTo, ReplaceTracks, ClearQueue, Undo and Redo. A queue
+// still being read replaces the current one only if none came since it was
+// asked for. The service's own moves, and StartSkipped, which completes a
+// counted skip, do not count.
+func (s *serviceImpl) CommandCount() uint64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.commands
 }
 
 // RepeatMode returns the current repeat mode.
@@ -469,6 +533,7 @@ func (s *serviceImpl) watchTrackFinished() {
 // freeze otherwise.
 func (s *serviceImpl) startPlayback(track playlist.Track, index int) error {
 	s.liveFrom = s.player.TrackStarts() + 1
+	s.skipEntry = 0
 	s.ranOut = false
 	s.currentRemoved = false
 	s.mu.Unlock()
@@ -498,6 +563,10 @@ type transition struct {
 	// player's state: a track finishing was playing, even when a seek past the
 	// end stopped the player before it signalled the finish.
 	fromPlaying bool
+	// left and leftIndex are the track being left when the queue is no longer
+	// on it. A nil left means the queue's current one.
+	left      *Track
+	leftIndex int
 }
 
 // applyTransition performs one queue transition: it captures the track being
@@ -513,6 +582,9 @@ type transition struct {
 func (s *serviceImpl) applyTransition(t transition) error {
 	prevTrack := s.currentTrackLocked()
 	prevIndex := s.queue.CurrentIndex()
+	if t.left != nil {
+		prevTrack, prevIndex = t.left, t.leftIndex
+	}
 
 	next := t.move()
 	if next == nil {
@@ -523,6 +595,7 @@ func (s *serviceImpl) applyTransition(t transition) error {
 	}
 
 	s.ranOut = false
+	s.skipEntry = 0
 	index := s.queue.CurrentIndex()
 	s.lastPlayedIndex = index
 	s.lastPlayedPath = next.Path
@@ -573,6 +646,7 @@ func (s *serviceImpl) isActiveLocked() bool {
 // Must be called while holding mu.
 func (s *serviceImpl) stopAndEmitLocked(prev State) {
 	s.liveFrom = s.player.TrackStarts() + 1
+	s.skipEntry = 0
 	s.player.Stop()
 	s.emitStateChange(prev, s.playerStateToState(s.player.State()))
 }
@@ -598,7 +672,8 @@ func (s *serviceImpl) moveToFollowingLocked() *playlist.Track {
 }
 
 // handleTrackFinished advances to the next track when the track the player
-// started as start ends, unless that finish is stale.
+// started as start ends, unless that finish is stale. With a skip still to
+// start, the entry it chose is what follows.
 func (s *serviceImpl) handleTrackFinished(start uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -607,7 +682,7 @@ func (s *serviceImpl) handleTrackFinished(start uint64) {
 		return
 	}
 
-	_ = s.applyTransition(transition{
+	t := transition{
 		move: s.moveToFollowingLocked,
 		// The player performs gapless transitions itself, so it may already
 		// have started the track the queue just moved to. Neither the state nor
@@ -635,7 +710,14 @@ func (s *serviceImpl) handleTrackFinished(start uint64) {
 			s.ranOut = !s.currentRemovedLocked()
 		},
 		fromPlaying: true,
-	}) //nolint:errcheck // nothing to return it to: this runs on the watcher goroutine, and applyTransition already reported it
+	}
+	// The queue already left the track that ended: it is on the skip's entry.
+	// The player may have started another one by itself; shouldStart sees it.
+	if s.skipEntry != 0 {
+		t.move = s.queue.Current
+		t.left, t.leftIndex = &Track{Path: s.lastPlayedPath}, s.lastPlayedIndex
+	}
+	_ = s.applyTransition(t) //nolint:errcheck // nothing to return it to: this runs on the watcher goroutine, and applyTransition already reported it
 }
 
 // playerOnLocked reports whether the track the player is on is the file at path.
@@ -734,6 +816,11 @@ func (s *serviceImpl) modeChanged() {
 // Must be called while holding mu. Acquires subsMu internally.
 func (s *serviceImpl) queueChanged() {
 	s.player.ClearPreload()
+	// A skip starts only the entry it left current: an edit that removed it, or
+	// left another entry current, cancels it.
+	if s.skipEntry != 0 && s.queue.EntryAt(s.queue.CurrentIndex()) != s.skipEntry {
+		s.skipEntry = 0
+	}
 	tracks := make([]Track, 0, len(s.queue.Tracks()))
 	for _, t := range s.queue.Tracks() {
 		tracks = append(tracks, TrackFromPlaylist(t))
@@ -772,6 +859,7 @@ func (s *serviceImpl) emitError(operation, path string, err error) {
 func (s *serviceImpl) Play() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 	return s.playLocked()
 }
 
@@ -856,6 +944,7 @@ func (s *serviceImpl) startFirstLocked() error {
 func (s *serviceImpl) Pause() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	if s.player.State() != player.Playing {
 		return nil // no-op
@@ -872,6 +961,7 @@ func (s *serviceImpl) Pause() error {
 func (s *serviceImpl) Resume() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	if s.player.State() != player.Paused {
 		return nil // no-op
@@ -890,8 +980,10 @@ func (s *serviceImpl) Resume() error {
 func (s *serviceImpl) Stop() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	s.ranOut = false
+	s.skipEntry = 0
 	if s.player.State() == player.Stopped {
 		s.liveFrom = s.player.TrackStarts() + 1
 		return nil
@@ -906,6 +998,7 @@ func (s *serviceImpl) Stop() error {
 func (s *serviceImpl) Toggle() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	prevState := s.playerStateToState(s.player.State())
 
@@ -923,7 +1016,8 @@ func (s *serviceImpl) Toggle() error {
 	return nil
 }
 
-// Next advances to the next track in the queue.
+// Next advances to the next track in the queue, leaving even in repeat one the
+// track that would replay if it ended.
 // If the player was active (playing or paused), it starts playing the new track.
 // With nothing to move to (the end of the queue with repeat off or radio, or no
 // current track), it stops an active player and emits StateChange; that runs
@@ -931,10 +1025,11 @@ func (s *serviceImpl) Toggle() error {
 func (s *serviceImpl) Next() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	wasActive := s.isActiveLocked()
 	err := s.applyTransition(transition{
-		move:        s.queue.Next,
+		move:        s.queue.SkipNext,
 		shouldStart: func() bool { return wasActive },
 		onExhausted: func() {
 			if wasActive {
@@ -974,6 +1069,7 @@ func (s *serviceImpl) ResumeAfterRunOut() error {
 func (s *serviceImpl) Previous() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	currentIndex := s.queue.CurrentIndex()
 	if currentIndex <= 0 {
@@ -1014,6 +1110,7 @@ func (s *serviceImpl) SeekTo(position time.Duration) error {
 func (s *serviceImpl) JumpTo(index int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.commands++
 
 	if index < 0 || index >= len(s.queue.Tracks()) {
 		return ErrInvalidIndex

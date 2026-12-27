@@ -44,17 +44,26 @@ also moves the queue, to its first track, but is not a transition: it is a
 start the caller waits for, so a track that fails to open is returned to it,
 not emitted as an error, and is not recorded as last played.
 
-**Volume step** — one press of the volume keys, or one notch of the wheel over
-the player bar: a share of the level the volume is at, and never less than one
-percent. A press costs a tenth of the range at the top and shrinks as the level
-falls, so a press near silence is one percent and no step is a jump at the
-bottom. The level is kept as the step leaves it, and the player bar rounds the
-percent it draws. MPRIS sets the level as it is, with no step.
+**Volume step** — one press of a volume key, or one notch of the wheel over the
+player bar: a tenth of the current level, and never less than one percent. A
+step up undoes a step down. MPRIS sets the level as it is, with no step.
 
 **Last-played** — the queue entry the playback service last started: its
 index and its track path. Not the same as the queue's current position: the queue can be moved
-without playing (`QueueAdvance`, `QueueMoveTo`), and `Play` uses the difference
+without playing (`QueueMoveTo`, a skip), and `Play` uses the difference
 between the two to decide whether a track really changed.
+
+**Skip** — a move of the queue position that happens at once and, with the
+player playing or paused, starts the entry moved to only after a delay, or as
+soon as the track playing finishes, if that comes first. Only the latest skip
+starts, and only if no stop, other **track start**, move of the queue position
+or removal of its entry came first.
+_Avoid_: pending track, delayed jump.
+
+**Repeat one** — the repeat mode that decides only what follows a track that
+ends by itself: that track again. A next track asked for (`Next`, or a **skip**
+to it: `PgDown`, MPRIS `Next`) is the one that follows in the queue, a random
+one with shuffle, the first one after the last, and the mode stays on.
 
 **Gapless self-start** — the player moving to the next track by itself, without
 being told. It makes a finished track ambiguous: the player is Playing either
@@ -66,13 +75,14 @@ what it preloaded, and a change made since may have made another track follow,
 which the service then starts itself.
 
 **Track start** — a track beginning to play: the service started the player on
-it (`Play`, `Toggle` from stopped, a transition that starts its track) and the
-open succeeded, or the player started it by a gapless self-start. A track that
-starts again (repeat-one, a duplicated queue entry) is a new track start; a
-resume from pause or a move of the queue that starts nothing is none. The
-service reports each one as a `TrackStart`, and the core begins a play on it
-alone: the scrobble's start, the "now playing" notification, the Last.fm
-"now playing" update, the radio fill on the last track.
+it (`Play`, `Toggle` from stopped, a **skip**, a transition that starts its
+track) and the open succeeded, or the player started it by a gapless
+self-start. A track that starts again (repeat-one, a duplicated queue entry) is
+a new track start; a resume from pause or a move of the queue that starts
+nothing is none. The service reports each one as a `TrackStart`, and the core
+begins a play on it alone: the scrobble's start, the "now playing"
+notification, the Last.fm "now playing" update, the radio fill on the last
+track.
 
 **Stale finish** — a finish that no longer belongs to the track the service
 considers playing. A finish carries the player's start count of the track that
@@ -120,6 +130,17 @@ in the queue and in the lists undo and redo walk. No undo step, every entry
 keeps its ID and its place, playback is left alone, and one `QueueChange` is
 emitted when an entry changed. An entry queued from the Files view (no library
 ID), or whose track the library no longer has, stays as it is.
+
+**Queue request** — a queue action not applied yet: the add or replace of the
+Files view, whose files are read in the background, or an add asked from
+another view meanwhile, which waits behind it. Requests apply in the order
+asked; a replace that has its tracks waits for none and drops those before it.
+A replace still being read is cancelled by a newer command that moves playback
+or replaces the queue (play, pause, stop, next, previous, jump, undo, redo,
+replace), from the TUI or MPRIS (`CommandCount`), and by the queue panel's
+clear, which the TUI handles itself. Nothing else cancels it, nor does a key
+that does nothing (next on the last track, play on an empty queue). Undo with a
+request pending cancels the newest one instead of undoing an edit.
 
 ## Last.fm
 
@@ -315,8 +336,10 @@ view or queueing asks for one more pass (`Sync`).
 
 **Slskd search** — one search of the Soulseek network for the folders holding
 a release. The core runs it, one at a time (a new one replaces the one
-running), and reports it through `SearchProgressed` and `SearchFinished`; a
-client turns its responses into search results with `FilterAndScoreResults`.
+running), and reports it through `SearchProgressed` and `SearchFinished`. Each
+one has an ID, which `Search` returns and its events carry: a client takes only
+the events of the search it started. A client turns its responses into search
+results with `FilterAndScoreResults`.
 
 **Delete** — cancel a download's slskd transfers, remove its download folders
 with everything in them, and drop its row. Only on the user's explicit request,
@@ -384,6 +407,9 @@ there is left as it is, and a track that fails does not stop the others. The
 core runs it (`Exports().Start`), several at once when asked, and reports it through
 `ExportProgressed` and `ExportFinished`. It refuses a target whose device is
 not plugged in, and stops an export whose device is unplugged on the way.
+A client that falls behind may miss where an export is, never how it ended:
+that is told once, when the client catches up, unless waves quits first. An
+export cut short by quitting is not told as ended.
 
 ## Lyrics
 

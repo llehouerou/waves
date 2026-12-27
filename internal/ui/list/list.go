@@ -4,6 +4,7 @@ package list
 import (
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/cursor"
 )
@@ -107,10 +108,10 @@ func (m *Model[T]) Update(msg tea.Msg, listLen int) Result {
 		}
 
 	case tea.KeyPressMsg:
-		if m.cursor.HandleKey(msg.String(), listLen, height) {
+		if m.cursor.HandleKey(keymap.Canonical(msg), listLen, height) {
 			return Result{Index: -1}
 		}
-		switch msg.String() {
+		switch keymap.Canonical(msg) {
 		case "enter":
 			if listLen > 0 {
 				return Result{Action: ActionEnter, Index: m.cursor.Pos()}

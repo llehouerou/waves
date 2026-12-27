@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/albumpreset"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/styles"
@@ -128,7 +129,7 @@ func (p *PresetsPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 }
 
 func (p *PresetsPopup) handleListMode(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case keyUp, "k":
 		if p.cursor > 0 {
 			p.cursor--
@@ -167,7 +168,7 @@ func (p *PresetsPopup) handleListMode(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd
 }
 
 func (p *PresetsPopup) handleSaveMode(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case keyEnter:
 		if p.input != "" {
 			p.active = false

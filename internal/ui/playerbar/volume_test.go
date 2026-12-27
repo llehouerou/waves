@@ -7,8 +7,6 @@ import (
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
 
-// The level is kept as a step leaves it, so the percent shown is the only rounding:
-// it rounds to the nearest percent, and nowhere else in waves does.
 func TestRenderVolumeCompact_RoundsThePercent(t *testing.T) {
 	for _, c := range []struct {
 		level float64

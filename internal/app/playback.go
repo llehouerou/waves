@@ -33,39 +33,33 @@ func (m *Model) StartQueuePlayback() tea.Cmd {
 	return nil
 }
 
-// JumpToQueueIndex moves to a queue position with debouncing when playing.
+// JumpToQueueIndex moves to a queue position; a track playing or paused starts
+// the one moved to once the skips stop (see Skip in GLOSSARY.md).
 func (m *Model) JumpToQueueIndex(index int) tea.Cmd {
-	m.Core.Playback().QueueMoveTo(index)
+	version := m.Core.Playback().SkipTo(index)
 	m.Layout.QueuePanel().SyncCursor()
-
-	if m.Core.Playback().IsStopped() {
-		return nil
-	}
-	m.TrackSkipVersion++
-	m.PendingTrackIdx = index
-	return TrackSkipTimeoutCmd(m.TrackSkipVersion)
+	return trackSkipTimeout(version)
 }
 
-// AdvanceToNextTrack advances to the next track respecting shuffle/repeat modes.
+// AdvanceToNextTrack advances to the next track, respecting shuffle and leaving
+// a track repeat one would replay, started as JumpToQueueIndex starts its track.
 func (m *Model) AdvanceToNextTrack() tea.Cmd {
-	if m.Core.Playback().QueueIsEmpty() {
+	// Nothing to move to: the cursor stays where the user browsed to.
+	if !m.Core.Playback().QueueHasNext() {
 		return nil
 	}
-
-	nextTrack := m.Core.Playback().QueueAdvance()
-	if nextTrack == nil {
-		return nil
-	}
-
+	version := m.Core.Playback().SkipNext()
 	m.Layout.QueuePanel().SyncCursor()
+	return trackSkipTimeout(version)
+}
 
-	if m.Core.Playback().IsStopped() {
+// trackSkipTimeout waits for the skip of that version, or for nothing when it
+// is 0: no start is pending.
+func trackSkipTimeout(version int) tea.Cmd {
+	if version == 0 {
 		return nil
 	}
-
-	m.TrackSkipVersion++
-	m.PendingTrackIdx = m.Core.Playback().QueueCurrentIndex()
-	return TrackSkipTimeoutCmd(m.TrackSkipVersion)
+	return TrackSkipTimeoutCmd(version)
 }
 
 // GoToPreviousTrack moves to the previous track (always linear, ignores shuffle).

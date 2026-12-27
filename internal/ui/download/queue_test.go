@@ -68,7 +68,7 @@ func TestSelectedDownload(t *testing.T) {
 func queueingPopup(t *testing.T, dls *fakeDownloads) (*testutil.PopupHarness, *Model, tea.Cmd) {
 	t.Helper()
 	m := searchingPopup(t, dls)
-	m.Update(core.SearchFinished{Query: "Low Trust", Responses: lowTrust()})
+	m.Update(core.SearchFinished{ID: 1, Responses: lowTrust()})
 	h := testutil.NewPopupHarness(m)
 	h.ClearCommands()
 	cmd := h.SendEnter()
@@ -137,7 +137,7 @@ func TestDownloadQueued_APopupDropsTheOutcomeOfAnother(t *testing.T) {
 		"results": func(t *testing.T) (*testutil.PopupHarness, *Model) {
 			t.Helper()
 			m := searchingPopup(t, &fakeDownloads{})
-			m.Update(core.SearchFinished{Query: "Low Trust", Responses: lowTrust()})
+			m.Update(core.SearchFinished{ID: 1, Responses: lowTrust()})
 			return testutil.NewPopupHarness(m), m
 		},
 		"queueing": func(t *testing.T) (*testutil.PopupHarness, *Model) {
@@ -197,7 +197,7 @@ func TestDownloadQueued_AnOutcomeDeliveredTwiceIsTakenOnce(t *testing.T) {
 func TestDownloadQueued_FromReleases(t *testing.T) {
 	m, h, details := pickedFromReleases(t, &fakeDownloads{}, fakeMB{})
 	h.ExecuteAndSend(details)
-	m.Update(core.SearchFinished{Query: "Nirvana Unplugged", Responses: nirvanaUnplugged()})
+	m.Update(core.SearchFinished{ID: 1, Responses: nirvanaUnplugged()})
 
 	_, cmd := h.ExecuteAndSend(h.SendEnter())
 

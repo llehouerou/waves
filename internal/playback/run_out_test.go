@@ -83,7 +83,7 @@ func TestResumeAfterRunOut_CancelledByTheClient(t *testing.T) {
 		{"previous", func(t *testing.T, svc Service) { must(t, svc.Previous()) }, onlyB},
 		{"next", func(t *testing.T, svc Service) { must(t, svc.Next()) }, onlyB},
 		{"queue move to", func(_ *testing.T, svc Service) { svc.QueueMoveTo(0) }, onlyB},
-		{"queue advance", func(_ *testing.T, svc Service) { svc.QueueAdvance() }, onlyB},
+		{"skip next", func(_ *testing.T, svc Service) { svc.SkipNext() }, onlyB},
 		{"replace", func(_ *testing.T, svc Service) {
 			svc.ReplaceTracks(Track{Path: testSvcPathC}, Track{Path: testSvcPathD})
 		}, onlyB},

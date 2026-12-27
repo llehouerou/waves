@@ -85,6 +85,7 @@ type Downloads struct {
 
 	searchMu     sync.Mutex
 	cancelSearch context.CancelFunc // ends the search running; nil before the first
+	lastSearch   int64              // the ID of the last search started; IDs start at 1
 
 	// What the commands of the core are doing to which download, so that
 	// none acts on a download another is working on. Held for the

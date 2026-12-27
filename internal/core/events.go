@@ -52,7 +52,7 @@ type DownloadsChanged struct {
 
 // SearchProgressed reports where a slskd search is.
 type SearchProgressed struct {
-	Query     string // the search it is about: the one Search was given
+	ID        int64  // the search it is about, as Search returned it
 	Phase     string // SearchSearching, SearchCollecting or SearchFetching
 	State     string // slskd's own state: "InProgress", "Completed, TimedOut"...
 	Responses int    // users who have answered so far
@@ -63,7 +63,7 @@ type SearchProgressed struct {
 // FilterAndScoreResults, or why it failed. The failure comes here rather than
 // in a Failed: it is the answer to the search the user is looking at.
 type SearchFinished struct {
-	Query     string
+	ID        int64 // the search it ends, as Search returned it
 	Responses []SlskdResponse
 	Err       error
 }
@@ -162,6 +162,10 @@ type ExportProgressed struct {
 // Err is why the export ended before its last track: ErrTargetNotConnected
 // when the device of its target was unplugged. It comes here rather than in a
 // Failed, with the export it is about.
+//
+// Unlike other events, it is never left out for a client that fell behind:
+// it waits for room in the stream, until Close begins. An export cut short by
+// Close has none.
 type ExportFinished struct {
 	ID            int64
 	Target        string

@@ -7,8 +7,8 @@ import (
 	"github.com/llehouerou/waves/internal/icons"
 )
 
-// RenderVolumeCompact renders the volume indicator. The level is kept as it comes
-// out of a step, so the percent shown is rounded here, for the eye only.
+// RenderVolumeCompact renders the volume indicator.
+// Icon changes based on volume level: mute, low, medium, high.
 func RenderVolumeCompact(volume float64, muted bool) string {
 	pct := int(math.Round(volume * 100))
 	icon := icons.VolumeIcon(volume, muted)

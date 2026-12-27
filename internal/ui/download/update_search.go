@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
@@ -26,7 +27,7 @@ func (m *Model) handleSearchPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd)
 // handleSearchFieldKey handles a key typed in the search field. A key it
 // does not take returns a nil popup: the field takes it.
 func (m *Model) handleSearchFieldKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case keyEnter:
 		cmd := m.searchArtists()
 		return m, cmd
@@ -42,7 +43,7 @@ func (m *Model) handleSearchFieldKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd)
 // handleArtistListKey handles a key in the list of the artists found.
 func (m *Model) handleArtistListKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	n := len(m.artistResults)
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case keyEnter:
 		cmd := m.selectArtist()
 		return m, cmd
