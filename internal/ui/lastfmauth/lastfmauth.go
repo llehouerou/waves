@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/styles"
@@ -142,7 +143,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 }
 
 func (m *Model) handleNotLinkedKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "enter":
 		return m, func() tea.Msg {
 			return ActionMsg{Action: ActionStartAuth}
@@ -156,7 +157,7 @@ func (m *Model) handleNotLinkedKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 }
 
 func (m *Model) handleWaitingKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "enter":
 		// User manually confirms they authorized
 		return m, func() tea.Msg {
@@ -172,7 +173,7 @@ func (m *Model) handleWaitingKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 }
 
 func (m *Model) handleLinkedKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "u", "U":
 		return m, func() tea.Msg {
 			return ActionMsg{Action: ActionUnlink}

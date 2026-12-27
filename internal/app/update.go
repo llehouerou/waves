@@ -14,6 +14,7 @@ import (
 	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/navigator"
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/download"
@@ -335,7 +336,7 @@ func (m Model) handleWindowSize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 // underneath; any other key is dropped. The components it would reach may not
 // be built yet, and the user cannot see what it would do (issue #276).
 func (m Model) handleStartupKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if r := m.handleQuitKeys(msg.String()); r.Handled {
+	if r := m.handleQuitKeys(keymap.Canonical(msg)); r.Handled {
 		return m, r.Cmd
 	}
 	return m, nil
@@ -353,7 +354,7 @@ func (m Model) handleKeyMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	key := msg.String()
+	key := keymap.Canonical(msg)
 
 	// Secret demo mode: Ctrl+Alt+D forces library view with album mode,
 	// loaded and on the album selected in the library, as V opens it

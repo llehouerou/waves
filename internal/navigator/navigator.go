@@ -3,6 +3,7 @@ package navigator
 import (
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/cursor"
 )
@@ -159,7 +160,7 @@ func (m Model[T]) Update(msg tea.Msg) (Model[T], tea.Cmd) {
 		navChanged, err = m.handleMouse(msg)
 
 	case tea.KeyPressMsg:
-		navChanged, err = m.handleKey(msg.String())
+		navChanged, err = m.handleKey(keymap.Canonical(msg))
 	}
 
 	if err != nil {

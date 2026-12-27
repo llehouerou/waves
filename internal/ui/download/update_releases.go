@@ -9,6 +9,7 @@ import (
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/fit"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
@@ -115,7 +116,7 @@ func (m *Model) FromReleases() bool {
 
 // handleReleasesPhaseKey handles keyboard input in the releases list.
 func (m *Model) handleReleasesPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	key := msg.String()
+	key := keymap.Canonical(msg)
 	if m.relSearching {
 		m.editReleasesQuery(msg)
 		return m, nil
@@ -161,7 +162,7 @@ func (m *Model) moveReleasesCursor(key string) {
 // editReleasesQuery types into the incremental search. Enter keeps the query
 // and leaves typing mode, esc drops it (esc is intercepted upstream).
 func (m *Model) editReleasesQuery(msg tea.KeyPressMsg) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case keyEnter:
 		m.relSearching = false
 	case keyBackspace:

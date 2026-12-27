@@ -5,6 +5,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/mbworkflow"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
@@ -79,7 +80,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 // handleKey processes keyboard input and routes to phase-specific handlers.
 func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	// Esc always closes the popup, except while typing a releases search
-	if msg.String() == "esc" {
+	if keymap.Canonical(msg) == "esc" {
 		if m.state.IsReleasesPhase() && (m.relSearching || m.relQuery != "") {
 			m.clearReleasesSearch()
 			return m, nil
