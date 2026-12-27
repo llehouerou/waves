@@ -78,6 +78,12 @@ type Model struct {
 	// Notifications (temporary messages with independent timeouts)
 	Notifications      []Notification
 	nextNotificationID int64
+	// queueRequests are the queue actions not applied yet, in the order asked
+	// (see queue_requests.go).
+	queueRequests       []queueRequest
+	lastQueueRequestID  int
+	readingNotification int64 // the "Reading folder…" notification, 0 when not shown
+
 	// pendingNotifications wait for the normal UI: the loading screen has no
 	// message bar.
 	pendingNotifications []string

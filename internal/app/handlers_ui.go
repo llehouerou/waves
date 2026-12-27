@@ -86,6 +86,9 @@ func (m Model) handleQueuePanelAction(a action.Action) (tea.Model, tea.Cmd) {
 		cmd := m.PlayTrackAtIndex(act.Index)
 		return m, cmd
 	case queuepanel.RemoveTracks:
+		if act.Clear {
+			m.queueRequests = nil // a clear takes what was asked before it
+		}
 		m.Core.Playback().RemoveTracks(act.Indices)
 		m.Layout.QueuePanel().QueueChanged()
 		return m, nil
@@ -221,21 +224,11 @@ func (m Model) handleAlbumViewQueueAction(act albumview.QueueAlbum) (tea.Model, 
 		m.Popups.ShowOpError(errmsg.OpQueueAdd, err)
 		return m, nil
 	}
-	if len(tracks) == 0 {
-		return m, nil
-	}
-
+	queueAction := QueueAdd
 	if act.Replace {
-		m.Core.Playback().ReplaceTracks(tracks...)
-	} else {
-		m.Core.Playback().AddTracks(tracks...)
+		queueAction = QueueReplace
 	}
-	m.queueEdited()
-
-	if act.Replace {
-		cmd := m.PlayTrackAtIndex(0)
-		return m, cmd
-	}
+	m.queueTracks(queueAction, tracks, 0)
 
 	return m, nil
 }

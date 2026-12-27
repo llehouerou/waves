@@ -104,7 +104,7 @@ func (m *Model) clearExceptPlaying() RemoveTracks {
 	others := rowsExcept(m.queue.QueueLen(), func(i int) bool { return i == current })
 	m.clearSelection()
 	m.list.Cursor().Reset()
-	return RemoveTracks{Indices: others}
+	return RemoveTracks{Indices: others, Clear: true}
 }
 
 // deleteSelected removes the marked entries (or the cursor's), leaving the

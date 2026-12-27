@@ -13,43 +13,24 @@ import (
 )
 
 // HandleQueueAction performs the specified queue action on the selected item.
+// The command it returns reads the files of the Files view; it is nil elsewhere.
 func (m *Model) HandleQueueAction(action QueueAction) tea.Cmd {
+	if m.Navigation.ViewMode() == navctl.ViewFileBrowser {
+		return m.readSelectedFiles(action)
+	}
 	tracks, err := m.collectTracksFromSelected()
 	if err != nil {
 		m.Popups.ShowOpError(errmsg.OpQueueAdd, err)
 		return nil
 	}
-	if len(tracks) == 0 {
-		return nil
-	}
-
-	var trackToPlay *core.Track
-
-	switch action {
-	case QueueAdd:
-		m.Core.Playback().AddTracks(tracks...)
-	case QueueReplace:
-		trackToPlay = m.Core.Playback().ReplaceTracks(tracks...)
-	}
-
-	m.queueEdited()
-
-	if trackToPlay != nil {
-		if err := m.Core.Playback().Play(); err != nil {
-			m.Popups.ShowOpError(errmsg.OpPlaybackStart, err)
-		}
-	}
+	m.queueTracks(action, tracks, 0)
 	return nil
 }
 
-// collectTracksFromSelected returns tracks from the currently selected item.
-// Returns nil, nil if no item is selected.
+// collectTracksFromSelected returns tracks from the currently selected item of
+// the library or a playlist. Returns nil, nil if no item is selected.
 func (m *Model) collectTracksFromSelected() ([]core.Track, error) {
-	switch m.Navigation.ViewMode() {
-	case navctl.ViewFileBrowser:
-		if sel := m.Navigation.FileNav().Selected(); sel != nil {
-			return core.TracksUnder(sel.ID())
-		}
+	switch m.Navigation.ViewMode() { //nolint:exhaustive // the Files view is read by a command, the downloads view queues nothing
 	case navctl.ViewLibrary:
 		if m.Navigation.IsBrowserViewActive() {
 			return m.collectTracksFromBrowser()
@@ -61,9 +42,6 @@ func (m *Model) collectTracksFromSelected() ([]core.Track, error) {
 		if sel := m.Navigation.PlaylistNav().Selected(); sel != nil {
 			return m.collectFromPlaylistNode(*sel)
 		}
-	case navctl.ViewDownloads:
-		// Downloads view doesn't support queue actions
-		return nil, nil
 	}
 	return nil, nil
 }
@@ -139,11 +117,7 @@ func (m *Model) HandleContainerAndPlay() tea.Cmd {
 		}
 		tracks, selectedIdx, err = m.collectPlaylistFromNode(*selected)
 	case navctl.ViewFileBrowser:
-		selected := m.Navigation.FileNav().Selected()
-		if selected == nil {
-			return nil
-		}
-		tracks, selectedIdx, err = core.FolderTracks(selected.ID())
+		return m.readSelectedFiles(QueueReplace)
 	case navctl.ViewDownloads:
 		// Not supported for downloads view
 		return nil
@@ -154,20 +128,7 @@ func (m *Model) HandleContainerAndPlay() tea.Cmd {
 		return nil
 	}
 
-	if len(tracks) == 0 {
-		return nil
-	}
-
-	m.Core.Playback().ReplaceTracks(tracks...)
-	trackToPlay := m.Core.Playback().QueueMoveTo(selectedIdx)
-
-	m.queueEdited()
-
-	if trackToPlay != nil {
-		if err := m.Core.Playback().Play(); err != nil {
-			m.Popups.ShowOpError(errmsg.OpPlaybackStart, err)
-		}
-	}
+	m.queueTracks(QueueReplace, tracks, selectedIdx)
 	return nil
 }
 

@@ -15,6 +15,7 @@ func (a JumpToTrack) ActionType() string { return "queuepanel.jump_to_track" }
 // RemoveTracks requests removing the tracks at the given queue indices.
 type RemoveTracks struct {
 	Indices []int
+	Clear   bool // the removal clears the queue but for the track playing
 }
 
 // ActionType implements action.Action.

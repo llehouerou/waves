@@ -86,6 +86,7 @@ type playbackAPI interface {
 	ClearQueue()
 	Undo() bool
 	Redo() bool
+	CommandCount() uint64
 
 	State() State
 	IsPlaying() bool

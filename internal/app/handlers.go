@@ -34,6 +34,17 @@ func (m *Model) addNotification(message string) int64 {
 	return m.nextNotificationID
 }
 
+// removeNotification takes the notification of that ID off the bar.
+func (m *Model) removeNotification(id int64) {
+	for i, n := range m.Notifications {
+		if n.ID == id {
+			m.Notifications = append(m.Notifications[:i], m.Notifications[i+1:]...)
+			break
+		}
+	}
+	m.ResizeComponents()
+}
+
 // notify shows message in the notification bar for NotificationDuration. Until
 // the normal UI shows, it waits: the loading screen has no notification bar.
 func (m *Model) notify(message string) tea.Cmd {

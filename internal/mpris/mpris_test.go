@@ -102,6 +102,8 @@ func (f *fakeService) QueuePeekNext() *playback.Track { return nil }
 
 func (f *fakeService) Undo() bool { return false }
 
+func (f *fakeService) CommandCount() uint64 { return 0 }
+
 func (f *fakeService) Redo() bool { return false }
 
 func (f *fakeService) RepeatMode() playback.RepeatMode { return playback.RepeatOff }

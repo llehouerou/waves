@@ -27,8 +27,8 @@ func TestEditGestures_EmitIntents(t *testing.T) {
 		{"delete cursor track", 0, 1, nil, runes("d"), RemoveTracks{Indices: []int{1}}},
 		{"delete selection", 0, 3, []int{2, 0}, runes("d"), RemoveTracks{Indices: []int{0, 2}}},
 		{"keep only selected", 0, 0, []int{1, 3}, runes("D"), RemoveTracks{Indices: []int{0, 2}}},
-		{"clear except playing", 2, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 3}}},
-		{"clear with nothing playing", -1, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 2, 3}}},
+		{"clear except playing", 2, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 3}, Clear: true}},
+		{"clear with nothing playing", -1, 0, nil, runes("c"), RemoveTracks{Indices: []int{0, 1, 2, 3}, Clear: true}},
 		// Bubble Tea reports shift+j as the rune J, never as "shift+j".
 		{"move cursor track down (J)", 0, 1, nil, runes("J"), MoveTracks{Indices: []int{1}, Delta: 1}},
 		{"move cursor track down (shift+down)", 0, 1, nil, tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift}, MoveTracks{Indices: []int{1}, Delta: 1}},
