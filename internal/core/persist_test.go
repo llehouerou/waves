@@ -235,6 +235,21 @@ func TestVolumeDown_LeavesNoSoundAtZeroPercent(t *testing.T) {
 	}
 }
 
+// A level the player bar shows as 100% is the top: no step up is left.
+func TestVolumeUp_ReachesTheTopAtAHundredPercent(t *testing.T) {
+	c, _ := newTestCore(t, Options{})
+	pb := c.Playback()
+	for range 15 {
+		pb.VolumeDown()
+	}
+	for range 15 {
+		pb.VolumeUp()
+	}
+	if got := pb.Volume(); got != 1 {
+		t.Errorf("volume 15 steps down and up = %v, want 1", got)
+	}
+}
+
 func TestVolumeDown_Unmutes(t *testing.T) {
 	c, _ := newTestCore(t, Options{})
 	pb := c.Playback()

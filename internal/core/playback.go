@@ -139,7 +139,11 @@ const (
 // VolumeUp raises the volume one step, the one VolumeDown took, and unmutes.
 func (p *Playback) VolumeUp() {
 	level := p.Volume()
-	p.setVolume(max(level/(1-volumeStepShare), level+volumeStepFloor))
+	level = max(level/(1-volumeStepShare), level+volumeStepFloor)
+	if level > 1-volumeStepFloor/2 {
+		level = 1 // the player bar shows 100%: no step may be left
+	}
+	p.setVolume(level)
 }
 
 // VolumeDown lowers the volume one step, and unmutes.
