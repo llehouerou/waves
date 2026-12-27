@@ -552,3 +552,109 @@ func TestClose_EndsAnExportAfterTheCopyItIsOn(t *testing.T) {
 	// Cut short by Close is not an export that ended.
 	expectStreamEndsWithout[ExportFinished](t, c)
 }
+
+// fillEvents leaves the event stream with n events no client has read.
+func fillEvents(t *testing.T, c *Core, n int) {
+	t.Helper()
+	for len(c.events) < n {
+		c.emit(VolumeChanged{})
+	}
+}
+
+// One slot left: the first progress of an export takes it, and its end comes
+// once the client reads again.
+func TestExport_EndWaitsForAClientThatFellBehind(t *testing.T) {
+	c, ids := newExportCore(t, Options{})
+	dest := t.TempDir()
+	tracks := exportTracks(t, c, ids)[:1]
+	fillEvents(t, c, eventBuffer-1)
+
+	id, err := c.Exports().Start(ExportRequest{TargetID: folderTarget(t, c, dest), Tracks: tracks})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	eventually(t, "the track is under the target, whole", func() bool {
+		return exported(dest, &tracks[0], "01 - Amazing Grace.mp3")
+	})
+	if n := len(c.events); n != eventBuffer {
+		t.Fatalf("%d events unread, want the stream full", n)
+	}
+
+	if finished := nextEvent[ExportFinished](t, c); finished.ID != id || finished.Done != 1 || len(finished.Failed) != 0 || finished.Err != nil {
+		t.Errorf("ExportFinished = %+v, want export %d with its track exported", finished, id)
+	}
+}
+
+// Two exports end behind a full stream, one with a track that fails: the
+// second runs while the first waits, and each end comes once.
+func TestExport_EndsBehindAFullStreamComeOnceEach(t *testing.T) {
+	c, ids := newExportCore(t, Options{})
+	ex := c.Exports()
+	tracks := exportTracks(t, c, ids)
+	if err := os.Remove(tracks[1].SrcPath); err != nil {
+		t.Fatal(err)
+	}
+	fillEvents(t, c, eventBuffer)
+
+	partialDest, dest := t.TempDir(), t.TempDir()
+	partial, err := ex.Start(ExportRequest{TargetID: folderTarget(t, c, partialDest), Tracks: tracks})
+	if err != nil {
+		t.Fatalf("start the first export: %v", err)
+	}
+	eventually(t, "the first export wrote the tracks it could", func() bool {
+		return exported(partialDest, &tracks[0], "01 - Amazing Grace.mp3") && exported(partialDest, &tracks[2], "03 - Candy Girl.mp3")
+	})
+	whole, err := ex.Start(ExportRequest{TargetID: folderTarget(t, c, dest), Tracks: tracks[:1]})
+	if err != nil {
+		t.Fatalf("start the second export: %v", err)
+	}
+	eventually(t, "the second export wrote its track", func() bool {
+		return exported(dest, &tracks[0], "01 - Amazing Grace.mp3")
+	})
+
+	ends := make(map[int64][]ExportFinished)
+	for len(ends) < 2 {
+		finished := nextEvent[ExportFinished](t, c)
+		ends[finished.ID] = append(ends[finished.ID], finished)
+	}
+	c.Close()
+	for e := range c.Events() {
+		if finished, ok := e.(ExportFinished); ok {
+			ends[finished.ID] = append(ends[finished.ID], finished)
+		}
+	}
+
+	if got := ends[partial]; len(got) != 1 || got[0].Done != 3 || len(got[0].Failed) != 1 || got[0].Failed[0].Track.Title != "Canada" {
+		t.Errorf("ends of the first export = %+v, want one, Canada failed", got)
+	}
+	if got := ends[whole]; len(got) != 1 || got[0].Done != 1 || len(got[0].Failed) != 0 || got[0].Err != nil {
+		t.Errorf("ends of the second export = %+v, want one, its track exported", got)
+	}
+	if len(ends) != 2 {
+		t.Errorf("ends = %+v, want those of the two exports only", ends)
+	}
+}
+
+// An end no client reads does not hold Close.
+func TestClose_DoesNotWaitForAClientToReadTheEndOfAnExport(t *testing.T) {
+	c, ids := newExportCore(t, Options{})
+	dest := t.TempDir()
+	tracks := exportTracks(t, c, ids)[:1]
+	fillEvents(t, c, eventBuffer)
+
+	if _, err := c.Exports().Start(ExportRequest{TargetID: folderTarget(t, c, dest), Tracks: tracks}); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	eventually(t, "the track is under the target, whole", func() bool {
+		return exported(dest, &tracks[0], "01 - Amazing Grace.mp3")
+	})
+
+	drain := func() {
+		go func() {
+			for range c.Events() { //nolint:revive // read to its end, so that the test's cleanup can close the core
+			}
+		}()
+	}
+	closeWithin(t, c, drain, "a client to read the end of the export")
+	expectStreamEndsWithout[ExportFinished](t, c)
+}
