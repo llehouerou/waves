@@ -42,19 +42,14 @@ func FromLibraryTracks(tracks []library.Track) []Track {
 }
 
 // FromPath creates a playlist track from a file path by reading its metadata.
-// A file whose tags cannot be read is titled by its name.
-func FromPath(path string) (track Track) {
-	unread := Track{Path: path, Title: filepath.Base(path)}
-	// A tag parser panics on some malformed files, and a panic in one of
-	// readTracks' workers would kill the program.
-	defer func() {
-		if recover() != nil {
-			track = unread
-		}
-	}()
+func FromPath(path string) Track {
 	info, err := tags.Read(path)
 	if err != nil {
-		return unread
+		// Fallback to basic info from filename
+		return Track{
+			Path:  path,
+			Title: filepath.Base(path),
+		}
 	}
 
 	return Track{

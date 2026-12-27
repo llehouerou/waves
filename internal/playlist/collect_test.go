@@ -278,28 +278,6 @@ func TestCollect_ReadsAFolderOfManyFilesInPathOrder(t *testing.T) {
 	}
 }
 
-// A tag parser panics on some malformed files: the file is titled by its name,
-// as one with unreadable tags, and the collection goes on.
-func TestCollect_TitlesAFileThatPanicsTheTagParserByItsName(t *testing.T) {
-	music := writeFiles(t, t.TempDir(), []string{"a.mp3"}, nil)
-	// An MP4 whose title atom holds a number, which dhowden/tag takes for text.
-	broken := "\x00\x00\x00\x10ftypM4A \x00\x00\x00\x00" +
-		"\x00\x00\x00\x08moov\x00\x00\x00\x08udta\x00\x00\x00\x08meta\x00\x00\x00\x00\x00\x00\x00\x08ilst" +
-		"\x00\x00\x00\x19\xa9nam\x00\x00\x00\x11data\x00\x00\x00\x15\x00\x00\x00\x00\x01"
-	if err := os.WriteFile(filepath.Join(music, "b.m4a"), []byte(broken), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	tracks, err := CollectFromPath(music)
-	if err != nil {
-		t.Fatalf("collect: %v", err)
-	}
-
-	if len(tracks) != 2 || tracks[1].Title != "b.m4a" {
-		t.Errorf("collect = %v, want both files, the broken one titled b.m4a", tracks)
-	}
-}
-
 func TestCollectFolderFromPath_KeepsTheSelectedHiddenFileGivenByAnUncleanPath(t *testing.T) {
 	music := writeFiles(t, filepath.Join(t.TempDir(), "music"), []string{"a.mp3", ".c.mp3"}, nil)
 

@@ -1108,3 +1108,19 @@ func TestReadAudioInfo_Duration(t *testing.T) {
 		})
 	}
 }
+
+// Some malformed files make a tag parser panic: an error, not the end of waves.
+func TestRead_AFileThatPanicsTheParserIsAnError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "broken.m4a")
+	// An MP4 whose title atom holds a number, which dhowden/tag takes for text.
+	broken := "\x00\x00\x00\x10ftypM4A \x00\x00\x00\x00" +
+		"\x00\x00\x00\x08moov\x00\x00\x00\x08udta\x00\x00\x00\x08meta\x00\x00\x00\x00\x00\x00\x00\x08ilst" +
+		"\x00\x00\x00\x19\xa9nam\x00\x00\x00\x11data\x00\x00\x00\x15\x00\x00\x00\x00\x01"
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if tag, err := Read(path); err == nil || tag != nil {
+		t.Errorf("Read = %+v, %v, want an error and no tag", tag, err)
+	}
+}
