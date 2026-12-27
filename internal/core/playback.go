@@ -75,7 +75,9 @@ type playbackAPI interface {
 	SeekTo(position time.Duration) error
 	JumpTo(index int) error
 
-	QueueAdvance() *Track
+	SkipTo(index int) int
+	SkipNext() int
+	StartSkipped(version int) error
 	QueueMoveTo(index int) *Track
 	AddTracks(tracks ...Track)
 	ReplaceTracks(tracks ...Track) *Track
