@@ -55,8 +55,6 @@ type Model struct {
 	MusicBrainz          config.MusicBrainzConfig // MusicBrainz configuration
 	LastSeekTime         time.Time
 	LastVolumeScrollTime time.Time // Debounce for mouse wheel volume control
-	PendingTrackIdx      int
-	TrackSkipVersion     int
 	// Tick lifecycle (issue #28): tickGen is the only currently-valid tick
 	// generation; tickRunning is true while a chain is alive. Together they
 	// guarantee at most one live 1s tick chain. Mutate only via tick.go.

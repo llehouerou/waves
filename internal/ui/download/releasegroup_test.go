@@ -96,7 +96,7 @@ func TestFromReleases_QueuesTheReleaseGroupOfTheReleaseDetails(t *testing.T) {
 	if !slices.Equal(dls.searched, []string{"Nirvana Unplugged"}) {
 		t.Fatalf("searched %q, want the row's artist and the group's title", dls.searched)
 	}
-	m.Update(core.SearchFinished{Query: "Nirvana Unplugged", Responses: nirvanaUnplugged()})
+	m.Update(core.SearchFinished{ID: 1, Responses: nirvanaUnplugged()})
 	queue(t, m, h)
 
 	if len(dls.queued) != 1 {
@@ -131,7 +131,7 @@ func TestFromArtist_QueuesTheReleaseGroupOfTheReleaseDetails(t *testing.T) {
 	listReleases(t, h, m)
 
 	stepTo(t, h, m, h.SendEnter(), StateSlskdSearching) // the details, then the slskd search
-	m.Update(core.SearchFinished{Query: "Nirvana Unplugged", Responses: nirvanaUnplugged()})
+	m.Update(core.SearchFinished{ID: 1, Responses: nirvanaUnplugged()})
 	queue(t, m, h)
 
 	if len(dls.queued) != 1 || !reflect.DeepEqual(dls.queued[0].MBReleaseGroup, unpluggedGroup()) {

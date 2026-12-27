@@ -46,8 +46,15 @@ not emitted as an error, and is not recorded as last played.
 
 **Last-played** — the queue entry the playback service last started: its
 index and its track path. Not the same as the queue's current position: the queue can be moved
-without playing (`QueueAdvance`, `QueueMoveTo`), and `Play` uses the difference
+without playing (`QueueMoveTo`, a skip), and `Play` uses the difference
 between the two to decide whether a track really changed.
+
+**Skip** — a move of the queue position that happens at once and, with the
+player playing or paused, starts the entry moved to only after a delay, or as
+soon as the track playing finishes, if that comes first. Only the latest skip
+starts, and only if no stop, other **track start**, move of the queue position
+or removal of its entry came first.
+_Avoid_: pending track, delayed jump.
 
 **Gapless self-start** — the player moving to the next track by itself, without
 being told. It makes a finished track ambiguous: the player is Playing either
@@ -59,13 +66,14 @@ what it preloaded, and a change made since may have made another track follow,
 which the service then starts itself.
 
 **Track start** — a track beginning to play: the service started the player on
-it (`Play`, `Toggle` from stopped, a transition that starts its track) and the
-open succeeded, or the player started it by a gapless self-start. A track that
-starts again (repeat-one, a duplicated queue entry) is a new track start; a
-resume from pause or a move of the queue that starts nothing is none. The
-service reports each one as a `TrackStart`, and the core begins a play on it
-alone: the scrobble's start, the "now playing" notification, the Last.fm
-"now playing" update, the radio fill on the last track.
+it (`Play`, `Toggle` from stopped, a **skip**, a transition that starts its
+track) and the open succeeded, or the player started it by a gapless
+self-start. A track that starts again (repeat-one, a duplicated queue entry) is
+a new track start; a resume from pause or a move of the queue that starts
+nothing is none. The service reports each one as a `TrackStart`, and the core
+begins a play on it alone: the scrobble's start, the "now playing"
+notification, the Last.fm "now playing" update, the radio fill on the last
+track.
 
 **Stale finish** — a finish that no longer belongs to the track the service
 considers playing. A finish carries the player's start count of the track that
@@ -308,8 +316,10 @@ view or queueing asks for one more pass (`Sync`).
 
 **Slskd search** — one search of the Soulseek network for the folders holding
 a release. The core runs it, one at a time (a new one replaces the one
-running), and reports it through `SearchProgressed` and `SearchFinished`; a
-client turns its responses into search results with `FilterAndScoreResults`.
+running), and reports it through `SearchProgressed` and `SearchFinished`. Each
+one has an ID, which `Search` returns and its events carry: a client takes only
+the events of the search it started. A client turns its responses into search
+results with `FilterAndScoreResults`.
 
 **Delete** — cancel a download's slskd transfers, remove its download folders
 with everything in them, and drop its row. Only on the user's explicit request,
@@ -377,6 +387,9 @@ there is left as it is, and a track that fails does not stop the others. The
 core runs it (`Exports().Start`), several at once when asked, and reports it through
 `ExportProgressed` and `ExportFinished`. It refuses a target whose device is
 not plugged in, and stops an export whose device is unplugged on the way.
+A client that falls behind may miss where an export is, never how it ended:
+that is told once, when the client catches up, unless waves quits first. An
+export cut short by quitting is not told as ended.
 
 ## Lyrics
 

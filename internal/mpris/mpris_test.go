@@ -50,7 +50,11 @@ func (f *fakeService) SeekTo(time.Duration) error { return nil }
 
 func (f *fakeService) JumpTo(int) error { return nil }
 
-func (f *fakeService) QueueAdvance() *playback.Track { return nil }
+func (f *fakeService) SkipTo(int) int { return 0 }
+
+func (f *fakeService) SkipNext() int { return 0 }
+
+func (f *fakeService) StartSkipped(int) error { return nil }
 
 func (f *fakeService) QueueMoveTo(int) *playback.Track { return nil }
 
