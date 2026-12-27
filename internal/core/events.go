@@ -162,6 +162,10 @@ type ExportProgressed struct {
 // Err is why the export ended before its last track: ErrTargetNotConnected
 // when the device of its target was unplugged. It comes here rather than in a
 // Failed, with the export it is about.
+//
+// Unlike other events, it is never left out for a client that fell behind:
+// it waits for room in the stream, until Close begins. An export cut short by
+// Close has none.
 type ExportFinished struct {
 	ID            int64
 	Target        string

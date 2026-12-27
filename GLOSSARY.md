@@ -379,6 +379,9 @@ there is left as it is, and a track that fails does not stop the others. The
 core runs it (`Exports().Start`), several at once when asked, and reports it through
 `ExportProgressed` and `ExportFinished`. It refuses a target whose device is
 not plugged in, and stops an export whose device is unplugged on the way.
+A client that falls behind may miss where an export is, never how it ended:
+that is told once, when the client catches up, unless waves quits first. An
+export cut short by quitting is not told as ended.
 
 ## Lyrics
 
