@@ -199,9 +199,9 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			}
 			m.LastVolumeScrollTime = now
 
-			delta := 0.10
+			delta := volumeStep
 			if msg.Mouse().Button == tea.MouseWheelDown {
-				delta = -0.10
+				delta = -volumeStep
 			}
 			m.Core.Playback().AdjustVolume(delta)
 			return m, nil

@@ -25,7 +25,7 @@ func (p *Player) SetVolume(level float64) {
 	// Apply if not muted and volume effect exists
 	if !muted && p.volume != nil {
 		speaker.Lock()
-		p.volume.Volume = p.levelToVolume(level)
+		p.volume.Volume = levelToVolume(level)
 		speaker.Unlock()
 	}
 }
@@ -58,16 +58,10 @@ func (p *Player) Muted() bool {
 	return p.muted
 }
 
-// levelToVolume converts a 0.0-1.0 level to beep's Volume value.
-// beep uses a logarithmic scale where Volume is in "decibels" with base 2.
-// Volume = 0 means no change, -1 = half volume, -2 = quarter, etc.
-// We map: 1.0 -> 0, 0.5 -> -1, 0.25 -> -2, 0 -> -10 (essentially silent)
-func (p *Player) levelToVolume(level float64) float64 {
-	if level <= 0 {
-		return -10
-	}
-	if level >= 1 {
-		return 0
-	}
-	return math.Log2(level)
+// levelToVolume converts a level, 0 to 1, to the Volume of beep's effect, whose
+// gain is 2^Volume. The gain is the cube of the level, closer to how loud a
+// sound is heard than the level itself, which left nothing to hear between a
+// loud 10% and silence. 0 gives -Inf, silence.
+func levelToVolume(level float64) float64 {
+	return 3 * math.Log2(level)
 }

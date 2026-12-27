@@ -144,7 +144,7 @@ func (p *Player) Play(path string) error {
 	p.volume = &effects.Volume{
 		Streamer: p.ctrl,
 		Base:     2,
-		Volume:   p.levelToVolume(p.volumeLevel),
+		Volume:   levelToVolume(p.volumeLevel),
 		Silent:   p.muted,
 	}
 

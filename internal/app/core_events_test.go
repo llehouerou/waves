@@ -81,8 +81,8 @@ func TestHandlePlaybackKeys_Volume(t *testing.T) {
 	pb := m.Core.Playback()
 
 	m.handlePlaybackKeys("-")
-	if got := pb.Volume(); got != 0.9 {
-		t.Errorf("volume after - = %v, want 0.9", got)
+	if got := pb.Volume(); got != 0.95 {
+		t.Errorf("volume after - = %v, want 0.95", got)
 	}
 
 	m.handlePlaybackKeys("M")

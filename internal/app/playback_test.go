@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -324,17 +325,34 @@ func TestVolumeKeys_RaiseAndLowerTheVolume(t *testing.T) {
 	m.Core.Playback().AdjustVolume(-0.5) // room to raise it
 
 	m, _ = updateModel(t, m, keyMsg("="))
-	if got := m.Core.Playback().Volume(); got != 0.6 {
-		t.Errorf("volume after = = %v, want 0.6", got)
+	if got := m.Core.Playback().Volume(); got != 0.55 {
+		t.Errorf("volume after = = %v, want 0.55", got)
 	}
 
 	m, _ = updateModel(t, m, keyMsg("+"))
-	if got := m.Core.Playback().Volume(); got != 0.7 {
-		t.Errorf("volume after + = %v, want 0.7", got)
+	if got := m.Core.Playback().Volume(); got != 0.6 {
+		t.Errorf("volume after + = %v, want 0.6", got)
 	}
 
 	m, _ = updateModel(t, m, keyMsg("-"))
-	if got := m.Core.Playback().Volume(); got != 0.6 {
-		t.Errorf("volume after - = %v, want 0.6", got)
+	if got := m.Core.Playback().Volume(); got != 0.55 {
+		t.Errorf("volume after - = %v, want 0.55", got)
+	}
+}
+
+func TestVolumeWheel_OverThePlayerBarRaisesAndLowersTheVolume(t *testing.T) {
+	m, _ := playingABC(t)
+	m.loadingState = loadingDone
+	m.Core.Playback().AdjustVolume(-0.5) // room to raise it
+
+	for _, wheel := range []struct {
+		button tea.MouseButton
+		want   float64
+	}{{tea.MouseWheelUp, 0.55}, {tea.MouseWheelDown, 0.5}} {
+		m.LastVolumeScrollTime = time.Time{} // past the debounce
+		m, _ = updateModel(t, m, tea.MouseWheelMsg{Y: m.PlayerBarRow() - 1, Button: wheel.button})
+		if got := m.Core.Playback().Volume(); got != wheel.want {
+			t.Errorf("volume after %v = %v, want %v", wheel.button, got, wheel.want)
+		}
 	}
 }

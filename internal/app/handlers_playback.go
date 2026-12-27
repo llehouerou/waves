@@ -9,6 +9,10 @@ import (
 	"github.com/llehouerou/waves/internal/keymap"
 )
 
+// volumeStep is what a volume key, or a notch of the wheel over the player bar,
+// changes the volume by.
+const volumeStep = 0.05
+
 // handlePlaybackKeys handles space, s, pgup/pgdown, seek, R, S, L.
 func (m *Model) handlePlaybackKeys(key string) handler.Result {
 	switch m.Keys.Resolve(key) { //nolint:exhaustive // only handling playback actions
@@ -55,10 +59,10 @@ func (m *Model) handlePlaybackKeys(key string) handler.Result {
 	case keymap.ActionShowLyrics:
 		return handler.Handled(m.handleShowLyrics())
 	case keymap.ActionVolumeUp:
-		m.Core.Playback().AdjustVolume(0.10)
+		m.Core.Playback().AdjustVolume(volumeStep)
 		return handler.HandledNoCmd
 	case keymap.ActionVolumeDown:
-		m.Core.Playback().AdjustVolume(-0.10)
+		m.Core.Playback().AdjustVolume(-volumeStep)
 		return handler.HandledNoCmd
 	case keymap.ActionToggleMute:
 		m.Core.Playback().ToggleMute()

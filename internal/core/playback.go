@@ -136,7 +136,7 @@ func (p *Playback) AdjustVolume(delta float64) {
 	if pl.Muted() {
 		pl.SetMuted(false)
 	}
-	// Rounded to the percent: steps of 0.1 would otherwise drift to 0.7000001.
+	// Rounded to the percent: steps of 0.05 would otherwise drift to 0.7500001.
 	pl.SetVolume(math.Round((pl.Volume()+delta)*100) / 100)
 	mark(p.core.volumeDirty)
 	p.core.volumeChanged()
