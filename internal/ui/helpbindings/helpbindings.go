@@ -89,7 +89,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 		return m, nil
 	}
 
-	key := keyMsg.String()
+	key := keymap.Canonical(keyMsg)
 	switch key {
 	case "?", "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }

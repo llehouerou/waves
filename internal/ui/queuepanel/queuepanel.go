@@ -88,7 +88,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 
 	// Handle custom keys (only if focused)
 	if key, ok := msg.(tea.KeyPressMsg); ok && m.IsFocused() {
-		return m.handleAction(keys.Resolve(key.String()))
+		return m.handleAction(keys.Resolve(keymap.Canonical(key)))
 	}
 
 	return m, nil

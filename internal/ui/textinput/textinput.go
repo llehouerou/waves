@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/styles"
@@ -69,7 +70,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 		m.text += ui.Printable(msg.Content)
 
 	case tea.KeyPressMsg:
-		switch msg.String() {
+		switch keymap.Canonical(msg) {
 		case "esc":
 			ctx := m.context
 			return m, func() tea.Msg {

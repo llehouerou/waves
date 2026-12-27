@@ -10,6 +10,7 @@ import (
 
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
@@ -159,7 +160,7 @@ func (m *Model) handleScreenKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 
 //nolint:goconst // Key strings are clearer inline
 func (m *Model) handleSelectTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
 
@@ -235,7 +236,7 @@ func (m *Model) handleNewTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	// volumeIdx can go from 0 to len(volumes) where len(volumes) is the "Custom folder" option
 	maxIdx := len(m.volumes)
 
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc":
 		m.state = StateSelectTarget
 		return m, nil
@@ -298,7 +299,7 @@ func (m *Model) handleNewTargetFolderKey(msg tea.KeyPressMsg) (popup.Popup, tea.
 		maxIdx++ // Account for ".." entry at index 0
 	}
 
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc":
 		m.listing.Forget()
 		m.state = StateNewTarget
@@ -369,7 +370,7 @@ func (m *Model) navigateUp() (popup.Popup, tea.Cmd) {
 }
 
 func (m *Model) handleNewTargetConfigKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc":
 		m.state = StateNewTargetFolder
 		return m, nil
@@ -428,7 +429,7 @@ func (m *Model) updateFolderStructure() {
 }
 
 func (m *Model) handleRenameTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc":
 		m.state = StateSelectTarget
 		m.renameInput = ""
@@ -460,7 +461,7 @@ func (m *Model) handleRenameTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd
 }
 
 func (m *Model) handleCustomFolderKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc":
 		m.state = StateNewTarget
 		m.customFolderInput = ""
@@ -502,7 +503,7 @@ func (m *Model) handleCustomFolderKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd
 }
 
 func (m *Model) handleCustomFolderConfigKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc":
 		m.state = StateCustomFolder
 		return m, nil

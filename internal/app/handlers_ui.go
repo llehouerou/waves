@@ -12,6 +12,7 @@ import (
 	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/navigator"
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/albumview"
@@ -555,7 +556,7 @@ func (m Model) handleLyricsAction(a action.Action) (tea.Model, tea.Cmd) {
 		return m, nil
 	case lyricsui.Passthrough:
 		// Pass the key to playback handlers
-		result := m.handlePlaybackKeys(act.Key.String())
+		result := m.handlePlaybackKeys(keymap.Canonical(act.Key))
 		return m, result.Cmd
 	}
 	return m, nil

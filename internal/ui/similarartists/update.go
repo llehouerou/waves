@@ -3,6 +3,7 @@ package similarartists
 import (
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
 
@@ -35,13 +36,13 @@ func (m *Model) handleFetchResult(msg FetchResultMsg) *Model {
 func (m *Model) handleKey(msg tea.KeyPressMsg) (*Model, tea.Cmd) {
 	// Allow closing on error state
 	if m.errorMsg != "" || m.loading {
-		if msg.String() == "esc" || msg.String() == "q" {
+		if keymap.Canonical(msg) == "esc" || keymap.Canonical(msg) == "q" {
 			return m, func() tea.Msg { return ActionMsg(Close{}) }
 		}
 		return m, nil
 	}
 
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
 

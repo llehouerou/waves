@@ -2,6 +2,8 @@ package librarybrowser
 
 import (
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/llehouerou/waves/internal/keymap"
 )
 
 // Update handles messages.
@@ -20,7 +22,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 }
 
 func (m Model) handleKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
-	key := msg.String()
+	key := keymap.Canonical(msg)
 
 	// Column switching
 	switch key {

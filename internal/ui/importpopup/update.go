@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/fit"
 	uipopup "github.com/llehouerou/waves/internal/ui/popup"
 	"github.com/llehouerou/waves/internal/ui/tagdiff"
@@ -54,7 +55,7 @@ func (m *Model) Update(msg tea.Msg) (uipopup.Popup, tea.Cmd) {
 
 // handleKey handles key presses based on current state.
 func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
-	key := msg.String()
+	key := keymap.Canonical(msg)
 
 	switch key {
 	case "esc":

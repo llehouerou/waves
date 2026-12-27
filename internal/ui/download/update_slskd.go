@@ -6,12 +6,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
 
 // handleSlskdPhaseKey handles keyboard input in the slskd phase.
 func (m *Model) handleSlskdPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case keyEnter:
 		cmd := m.handleSlskdEnter()
 		return m, cmd

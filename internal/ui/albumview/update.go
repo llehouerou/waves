@@ -4,6 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/navigator"
 )
 
@@ -34,7 +35,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 func (m Model) handleKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	oldCursor := m.cursor.Pos()
 
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case "j", "down":
 		m.moveCursor(1)
 	case "k", "up":

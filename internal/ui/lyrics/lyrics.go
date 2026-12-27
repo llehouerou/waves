@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/popup"
@@ -136,7 +137,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 }
 
 func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	key := msg.String()
+	key := keymap.Canonical(msg)
 	switch key {
 	case "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
