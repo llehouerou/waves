@@ -308,8 +308,10 @@ view or queueing asks for one more pass (`Sync`).
 
 **Slskd search** — one search of the Soulseek network for the folders holding
 a release. The core runs it, one at a time (a new one replaces the one
-running), and reports it through `SearchProgressed` and `SearchFinished`; a
-client turns its responses into search results with `FilterAndScoreResults`.
+running), and reports it through `SearchProgressed` and `SearchFinished`. Each
+one has an ID, which `Search` returns and its events carry: a client takes only
+the events of the search it started. A client turns its responses into search
+results with `FilterAndScoreResults`.
 
 **Delete** — cancel a download's slskd transfers, remove its download folders
 with everything in them, and drop its row. Only on the user's explicit request,

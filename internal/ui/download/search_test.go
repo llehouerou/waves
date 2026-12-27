@@ -13,7 +13,8 @@ import (
 )
 
 // fakeDownloads is the downloads domain as the popup sees it: slskd is
-// configured, and what is asked of it is recorded.
+// configured, and what is asked of it is recorded. A search's ID is the count
+// of searches asked, as the core's, which start at 1.
 type fakeDownloads struct {
 	searched  []string
 	searchErr error
@@ -23,9 +24,12 @@ type fakeDownloads struct {
 
 func (f *fakeDownloads) Configured() bool { return true }
 
-func (f *fakeDownloads) Search(query string) error {
+func (f *fakeDownloads) Search(query string) (id int64, err error) {
 	f.searched = append(f.searched, query)
-	return f.searchErr
+	if f.searchErr != nil {
+		return 0, f.searchErr
+	}
+	return int64(len(f.searched)), nil
 }
 
 func (f *fakeDownloads) Queue(d core.Download) (id int64, err error) {
@@ -82,7 +86,7 @@ func TestSearch_ShowsWhereTheCoreSaysTheSearchIs(t *testing.T) {
 		{core.SearchProgressed{Phase: "collecting", State: "Completed", Responses: 5}, "Collecting results... (5 users responded)"},
 		{core.SearchProgressed{Phase: "fetching", State: "Completed", Responses: 5}, "Waiting for results... (5 users)"},
 	} {
-		tt.event.Query = "Low Trust"
+		tt.event.ID = 1
 		m.Update(tt.event)
 		if m.statusMsg != tt.want {
 			t.Errorf("status after %+v = %q, want %q", tt.event, m.statusMsg, tt.want)
@@ -96,7 +100,7 @@ func TestSearch_ShowsWhereTheCoreSaysTheSearchIs(t *testing.T) {
 func TestSearch_ItsEndShowsTheResults(t *testing.T) {
 	m := searchingPopup(t, &fakeDownloads{})
 
-	m.Update(core.SearchFinished{Query: "Low Trust", Responses: lowTrust()})
+	m.Update(core.SearchFinished{ID: 1, Responses: lowTrust()})
 
 	if m.state != StateSlskdResults {
 		t.Fatalf("state = %d, want StateSlskdResults", m.state)
@@ -106,18 +110,40 @@ func TestSearch_ItsEndShowsTheResults(t *testing.T) {
 	}
 }
 
-// A search the popup did not ask for is one a closed popup left running.
-func TestSearch_IgnoresTheEventsOfAnotherSearch(t *testing.T) {
-	m := searchingPopup(t, &fakeDownloads{})
+// An earlier search of the same text is one a closed popup left running:
+// its events may still arrive once the same search is asked again.
+func TestSearch_IgnoresTheEventsOfAnEarlierSearch(t *testing.T) {
+	dls := &fakeDownloads{}
+	searchingPopup(t, dls) // search 1, its popup closed since
+	m := searchingPopup(t, dls)
+	if m.slskdSearch != 2 {
+		t.Fatalf("second popup waits for search %d, want 2", m.slskdSearch)
+	}
 
-	m.Update(core.SearchProgressed{Query: "Mogwai Rave Tapes", Phase: "collecting", Responses: 9})
-	m.Update(core.SearchFinished{Query: "Mogwai Rave Tapes", Responses: lowTrust()})
+	m.Update(core.SearchProgressed{ID: 1, Phase: "collecting", Responses: 9})
+	m.Update(core.SearchFinished{ID: 1, Err: errors.New("boom")})
+	m.Update(core.SearchFinished{ID: 1, Responses: lowTrust()})
 
 	if m.state != StateSlskdSearching || len(m.slskdResults) != 0 {
 		t.Errorf("state = %d with %d results, want still searching with none", m.state, len(m.slskdResults))
 	}
 	if strings.Contains(m.statusMsg, "9 users") {
-		t.Errorf("status = %q, taken from another search", m.statusMsg)
+		t.Errorf("status = %q, taken from an earlier search", m.statusMsg)
+	}
+	if m.errorMsg != "" {
+		t.Errorf("error = %q, taken from an earlier search", m.errorMsg)
+	}
+
+	m.Update(core.SearchFinished{ID: 2, Responses: []core.SlskdResponse{{
+		Username: "carol", HasFreeSlot: true,
+		Files: []core.SlskdFile{{Filename: `@@carol\Low - Trust\01.flac`, Size: 3}},
+	}}})
+
+	if m.state != StateSlskdResults {
+		t.Fatalf("state = %d, want StateSlskdResults", m.state)
+	}
+	if len(m.slskdResults) != 1 || m.slskdResults[0].Username != "carol" {
+		t.Errorf("results = %+v, want carol's folder only", m.slskdResults)
 	}
 }
 
@@ -129,7 +155,7 @@ func TestSearch_AFailureGoesBackToTheReleaseGroups(t *testing.T) {
 		},
 		"failed while running": func() *Model {
 			m := searchingPopup(t, &fakeDownloads{})
-			m.Update(core.SearchFinished{Query: "Low Trust", Err: boom})
+			m.Update(core.SearchFinished{ID: 1, Err: boom})
 			return m
 		},
 	}
@@ -147,7 +173,7 @@ func TestSearch_AFailureGoesBackToTheReleaseGroups(t *testing.T) {
 func TestQueue_GoesThroughTheDownloads(t *testing.T) {
 	dls := &fakeDownloads{queueErr: errors.New("folder taken")}
 	m := searchingPopup(t, dls)
-	m.Update(core.SearchFinished{Query: "Low Trust", Responses: lowTrust()})
+	m.Update(core.SearchFinished{ID: 1, Responses: lowTrust()})
 
 	cmd := m.handleSlskdEnter()
 	if cmd == nil {

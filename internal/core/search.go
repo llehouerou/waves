@@ -14,13 +14,14 @@ const (
 	SearchFetching   = slskd.PhaseFetching   // reading responses slskd does not return yet
 )
 
-// Search starts a search of the Soulseek network and returns at once:
+// Search starts a search of the Soulseek network and returns its ID at once:
 // SearchProgressed follows it and SearchFinished ends it, with its responses
-// or its failure. One search runs at a time: a new one replaces the one
-// running, which is no longer reported.
-func (d *Downloads) Search(query string) error {
+// or its failure, both carrying the ID. One search runs at a time: a new one
+// replaces the one running, which is no longer reported, though an event of
+// it already sent may still arrive. IDs start at 1; a refused search has 0.
+func (d *Downloads) Search(query string) (id int64, err error) {
 	if d.client == nil {
-		return downloads.ErrNoSlskd
+		return 0, downloads.ErrNoSlskd
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -29,6 +30,8 @@ func (d *Downloads) Search(query string) error {
 		d.cancelSearch()
 	}
 	d.cancelSearch = cancel
+	d.lastSearch++
+	id = d.lastSearch
 	d.searchMu.Unlock()
 
 	go func() {
@@ -38,7 +41,7 @@ func (d *Downloads) Search(query string) error {
 				return
 			}
 			d.core.emit(SearchProgressed{
-				Query:     query,
+				ID:        id,
 				Phase:     p.Phase,
 				State:     p.State,
 				Responses: p.Responses,
@@ -48,7 +51,7 @@ func (d *Downloads) Search(query string) error {
 		if ctx.Err() != nil || d.core.stopping() {
 			return // replaced by another search, or cut short by Close
 		}
-		d.core.emit(SearchFinished{Query: query, Responses: responses, Err: err})
+		d.core.emit(SearchFinished{ID: id, Responses: responses, Err: err})
 	}()
-	return nil
+	return id, nil
 }
