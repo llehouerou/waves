@@ -76,6 +76,24 @@ func TestIntegration_QueuePlaybackFlow(t *testing.T) {
 		}
 	})
 
+	t.Run("pgdown moves past the repeated track in repeat one", func(t *testing.T) {
+		m := newIntegrationTestModel(t)
+		m.Core.Playback().AddTracks(
+			core.Track{Path: "/1.mp3"},
+			core.Track{Path: "/2.mp3"},
+			core.Track{Path: "/3.mp3"},
+		)
+		m.Core.Playback().QueueMoveTo(0)
+		m.Core.Playback().SetRepeatMode(core.RepeatOne)
+		testPlayer(m.Core).SetState(player.Playing)
+
+		m, _ = updateModel(t, m, keyMsg("pgdown"))
+
+		if m.Core.Playback().QueueCurrentIndex() != 1 {
+			t.Errorf("after pgdown: index = %d, want 1", m.Core.Playback().QueueCurrentIndex())
+		}
+	})
+
 	t.Run("cannot skip past beginning with pgup", func(t *testing.T) {
 		m := newIntegrationTestModel(t)
 		m.Core.Playback().AddTracks(core.Track{Path: "/1.mp3"})

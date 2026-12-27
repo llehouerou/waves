@@ -4,6 +4,7 @@ package app
 import (
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
 	"github.com/llehouerou/waves/internal/ui/playerbar"
 )
@@ -46,25 +47,35 @@ func (m *Model) JumpToQueueIndex(index int) tea.Cmd {
 	return TrackSkipTimeoutCmd(m.TrackSkipVersion)
 }
 
-// AdvanceToNextTrack advances to the next track respecting shuffle/repeat modes.
+// AdvanceToNextTrack moves to the track that follows in the queue, respecting
+// shuffle. Repeat one replays the track that ends on its own, so a track asked
+// for as the next one moves the queue past it instead of replaying it.
 func (m *Model) AdvanceToNextTrack() tea.Cmd {
-	if m.Core.Playback().QueueIsEmpty() {
+	playback := m.Core.Playback()
+	if playback.QueueIsEmpty() {
 		return nil
 	}
 
-	nextTrack := m.Core.Playback().QueueAdvance()
+	var nextTrack *core.Track
+	if playback.RepeatMode() == core.RepeatOne {
+		if index := playback.QueueCurrentIndex(); index >= 0 {
+			nextTrack = playback.QueueMoveTo(index + 1)
+		}
+	} else {
+		nextTrack = playback.QueueAdvance()
+	}
 	if nextTrack == nil {
 		return nil
 	}
 
 	m.Layout.QueuePanel().SyncCursor()
 
-	if m.Core.Playback().IsStopped() {
+	if playback.IsStopped() {
 		return nil
 	}
 
 	m.TrackSkipVersion++
-	m.PendingTrackIdx = m.Core.Playback().QueueCurrentIndex()
+	m.PendingTrackIdx = playback.QueueCurrentIndex()
 	return TrackSkipTimeoutCmd(m.TrackSkipVersion)
 }
 

@@ -154,6 +154,73 @@ func TestAdvanceToNextTrack_WhenStopped_AdvancesWithoutPlaying(t *testing.T) {
 	}
 }
 
+// Repeat one replays the track that ends on its own, but a track asked for as
+// the next one moves the queue past it.
+func TestAdvanceToNextTrack_RepeatOneMovesPastTheRepeatedTrack(t *testing.T) {
+	m := newPlaybackTestModel(t)
+	m.Core.Playback().AddTracks(
+		core.Track{Path: "/track1.mp3"},
+		core.Track{Path: "/track2.mp3"},
+	)
+	m.Core.Playback().QueueMoveTo(0)
+	m.Core.Playback().SetRepeatMode(core.RepeatOne)
+
+	cmd := m.AdvanceToNextTrack()
+
+	if m.Core.Playback().QueueCurrentIndex() != 1 {
+		t.Errorf("CurrentIndex = %d, want 1", m.Core.Playback().QueueCurrentIndex())
+	}
+	if cmd != nil {
+		t.Error("expected nil command when stopped")
+	}
+}
+
+// The track asked for as the next one is the one played, not the repeated one.
+func TestAdvanceToNextTrack_RepeatOnePlaysTheFollowingTrack(t *testing.T) {
+	m := newPlaybackTestModel(t)
+	m.Core.Playback().AddTracks(
+		core.Track{Path: "/track1.mp3"},
+		core.Track{Path: "/track2.mp3"},
+	)
+	m.Core.Playback().QueueMoveTo(0)
+	m.Core.Playback().SetRepeatMode(core.RepeatOne)
+	testPlayer(m.Core).SetState(player.Playing)
+
+	cmd := m.AdvanceToNextTrack()
+	if cmd == nil {
+		t.Fatal("expected the debounced skip when playing")
+	}
+
+	if _, cmd := m.handleTrackSkipTimeout(TrackSkipTimeoutMsg{Version: m.TrackSkipVersion}); cmd != nil {
+		t.Error("the skip left a command of its own")
+	}
+
+	calls := testPlayer(m.Core).PlayCalls()
+	if len(calls) != 1 || calls[0] != "/track2.mp3" {
+		t.Errorf("PlayCalls = %v, want [/track2.mp3]", calls)
+	}
+}
+
+// At the end of the queue there is no track to move to, whatever the mode.
+func TestAdvanceToNextTrack_RepeatOneAtEndOfQueue_DoesNothing(t *testing.T) {
+	m := newPlaybackTestModel(t)
+	m.Core.Playback().AddTracks(
+		core.Track{Path: "/track1.mp3"},
+		core.Track{Path: "/track2.mp3"},
+	)
+	m.Core.Playback().QueueMoveTo(1)
+	m.Core.Playback().SetRepeatMode(core.RepeatOne)
+
+	cmd := m.AdvanceToNextTrack()
+
+	if cmd != nil {
+		t.Error("expected nil command when stopped")
+	}
+	if m.Core.Playback().QueueCurrentIndex() != 1 {
+		t.Errorf("CurrentIndex = %d, want 1", m.Core.Playback().QueueCurrentIndex())
+	}
+}
+
 func TestGoToPreviousTrack_AtStart_ReturnsNil(t *testing.T) {
 	m := newPlaybackTestModel(t)
 	m.Core.Playback().AddTracks(core.Track{Path: "/track1.mp3"})

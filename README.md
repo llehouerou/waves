@@ -216,6 +216,9 @@ Press `?` at any time to show the keybinding help popup.
 | `PgDown` / `PgUp` | Next/previous track |
 | `Home` / `End` | First/last track |
 
+Repeat one replays the track that ends on its own; `PgDown` moves to the next
+track of the queue whatever the mode.
+
 ### Navigator
 
 | Key | Action |
