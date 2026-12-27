@@ -16,7 +16,7 @@ type StateChange struct {
 // track playing) is a new start.
 //
 // NOT emitted by a resume from pause, a move of the queue position that starts
-// nothing (Next, Previous, JumpTo while stopped; QueueMoveTo, QueueAdvance), or
+// nothing (Next, Previous, JumpTo while stopped; QueueMoveTo, SkipTo, SkipNext), or
 // a track that fails to open.
 //
 // It is sent before the StateChange or TrackChange of the same command.
@@ -28,7 +28,8 @@ type TrackStart struct {
 // TrackChange is emitted when the queue position moves to another track.
 //
 // Emitted by:
-//   - Play: when the track being played differs from the last played track
+//   - Play, StartSkipped: when the track being played differs from the last
+//     played track
 //   - Play, and Toggle from stopped, on a queue with no current track: when
 //     they move it to its first track, even when that track fails to open
 //   - Next/Previous/JumpTo: playing or not
@@ -39,7 +40,7 @@ type TrackStart struct {
 // to fails to open: then after the player stopped.
 //
 // NOT emitted by:
-//   - QueueMoveTo/QueueAdvance: navigation without playback does not emit
+//   - QueueMoveTo/SkipTo/SkipNext: navigation without playback does not emit
 //   - Pause/Stop: state changes do not emit TrackChange
 //   - a first play that did not move the queue, or repeat-one starting the
 //     same track again
@@ -54,7 +55,7 @@ type TrackChange struct {
 
 // QueueChange is emitted when the queue contents change (a queue edit, or
 // entries given their library tracks again by RefreshLibraryTracks) or its
-// position moves without a track starting (QueueMoveTo, QueueAdvance).
+// position moves without a track starting (QueueMoveTo, SkipTo, SkipNext).
 type QueueChange struct {
 	Tracks []Track
 	Index  int

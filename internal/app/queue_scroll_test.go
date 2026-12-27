@@ -112,6 +112,22 @@ func TestQueueChanged_ShowsTracksAddedAfterPlaying(t *testing.T) {
 	}
 }
 
+// PgDown with no next track leaves the user where they browsed the queue.
+func TestAdvanceToNextTrack_AtEnd_KeepsQueueCursor(t *testing.T) {
+	m := newIntegrationTestModel(t)
+	m.Layout.QueuePanel().SetSize(60, 12)
+	for i := range 20 {
+		m.Core.Playback().AddTracks(core.Track{Path: "/q/" + strconv.Itoa(i) + ".mp3", Title: "Track " + strconv.Itoa(i), Artist: "A"})
+	}
+	m.Core.Playback().QueueMoveTo(19) // the cursor stays at the top
+
+	m.AdvanceToNextTrack()
+
+	if view := stripANSI(m.Layout.QueuePanel().View()); !strings.Contains(view, "Track 0 ") {
+		t.Errorf("queue panel cursor moved with nothing to skip to; view:\n%s", view)
+	}
+}
+
 // Starting playback on one of the last tracks the queue panel shows must keep
 // it in view once the player bar shows up and shrinks the panel, even started
 // from outside the TUI (MPRIS), with the cursor left on another track.

@@ -46,8 +46,15 @@ not emitted as an error, and is not recorded as last played.
 
 **Last-played** — the queue entry the playback service last started: its
 index and its track path. Not the same as the queue's current position: the queue can be moved
-without playing (`QueueAdvance`, `QueueMoveTo`), and `Play` uses the difference
+without playing (`QueueMoveTo`, a skip), and `Play` uses the difference
 between the two to decide whether a track really changed.
+
+**Skip** — a move of the queue position that happens at once and, with the
+player playing or paused, starts the entry moved to only after a delay, or as
+soon as the track playing finishes, if that comes first. Only the latest skip
+starts, and only if no stop, other **track start**, move of the queue position
+or removal of its entry came first.
+_Avoid_: pending track, delayed jump.
 
 **Gapless self-start** — the player moving to the next track by itself, without
 being told. It makes a finished track ambiguous: the player is Playing either
@@ -59,13 +66,14 @@ what it preloaded, and a change made since may have made another track follow,
 which the service then starts itself.
 
 **Track start** — a track beginning to play: the service started the player on
-it (`Play`, `Toggle` from stopped, a transition that starts its track) and the
-open succeeded, or the player started it by a gapless self-start. A track that
-starts again (repeat-one, a duplicated queue entry) is a new track start; a
-resume from pause or a move of the queue that starts nothing is none. The
-service reports each one as a `TrackStart`, and the core begins a play on it
-alone: the scrobble's start, the "now playing" notification, the Last.fm
-"now playing" update, the radio fill on the last track.
+it (`Play`, `Toggle` from stopped, a **skip**, a transition that starts its
+track) and the open succeeded, or the player started it by a gapless
+self-start. A track that starts again (repeat-one, a duplicated queue entry) is
+a new track start; a resume from pause or a move of the queue that starts
+nothing is none. The service reports each one as a `TrackStart`, and the core
+begins a play on it alone: the scrobble's start, the "now playing"
+notification, the Last.fm "now playing" update, the radio fill on the last
+track.
 
 **Stale finish** — a finish that no longer belongs to the track the service
 considers playing. A finish carries the player's start count of the track that
