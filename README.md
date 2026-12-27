@@ -221,6 +221,9 @@ The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by k
 | `PgDown` / `PgUp` | Next/previous track |
 | `Home` / `End` | First/last track |
 
+Repeat one replays a track that ends by itself; `PgDown` and the media keys still
+move on.
+
 ### Navigator
 
 | Key | Action |
