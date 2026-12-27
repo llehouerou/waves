@@ -214,7 +214,7 @@ The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by k
 | `v` | Toggle player display |
 | `R` | Cycle repeat mode (off/all/one/radio) |
 | `S` | Toggle shuffle |
-| `+`, `=` / `-` | Volume +10% / -10% |
+| `+`, `=` / `-` | Volume up/down one step: a tenth of the current level, at least 1% |
 | `M` | Toggle mute |
 | `Shift+Left/Right` | Seek -/+5 seconds |
 | `Alt+Shift+Left/Right` | Seek -/+15 seconds |

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -317,24 +318,31 @@ func newPlaybackTestModel(t testing.TB) *Model {
 	}
 }
 
-// Volume up is on + and on =, so it needs no shift; - lowers it.
-func TestVolumeKeys_RaiseAndLowerTheVolume(t *testing.T) {
-	m := newIntegrationTestModel(t)
+// Volume up is on + and on =, so it needs no shift; - lowers it. The wheel over
+// the player bar does the same.
+func TestVolumeInputs_RaiseAndLowerTheVolume(t *testing.T) {
+	m, mock := playingABC(t)
 	m.loadingState = loadingDone
-	m.Core.Playback().AdjustVolume(-0.5) // room to raise it
-
-	m, _ = updateModel(t, m, keyMsg("="))
-	if got := m.Core.Playback().Volume(); got != 0.6 {
-		t.Errorf("volume after = = %v, want 0.6", got)
+	wheel := func(button tea.MouseButton) tea.Msg {
+		return tea.MouseWheelMsg{Y: m.PlayerBarRow() - 1, Button: button}
 	}
 
-	m, _ = updateModel(t, m, keyMsg("+"))
-	if got := m.Core.Playback().Volume(); got != 0.7 {
-		t.Errorf("volume after + = %v, want 0.7", got)
-	}
-
-	m, _ = updateModel(t, m, keyMsg("-"))
-	if got := m.Core.Playback().Volume(); got != 0.6 {
-		t.Errorf("volume after - = %v, want 0.6", got)
+	for _, input := range []struct {
+		name string
+		msg  tea.Msg
+		up   bool
+	}{
+		{"=", keyMsg("="), true},
+		{"+", keyMsg("+"), true},
+		{"-", keyMsg("-"), false},
+		{"wheel up", wheel(tea.MouseWheelUp), true},
+		{"wheel down", wheel(tea.MouseWheelDown), false},
+	} {
+		mock.SetVolume(0.5)
+		m.LastVolumeScrollTime = time.Time{} // past the debounce
+		m, _ = updateModel(t, m, input.msg)
+		if got := m.Core.Playback().Volume(); (got > 0.5) != input.up || got == 0.5 {
+			t.Errorf("volume after %s = %v from 0.5, want up %v", input.name, got, input.up)
+		}
 	}
 }

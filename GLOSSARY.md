@@ -44,6 +44,10 @@ also moves the queue, to its first track, but is not a transition: it is a
 start the caller waits for, so a track that fails to open is returned to it,
 not emitted as an error, and is not recorded as last played.
 
+**Volume step** — one press of a volume key, or one notch of the wheel over the
+player bar: a tenth of the current level, and never less than one percent. A
+step up undoes a step down. MPRIS sets the level as it is, with no step.
+
 **Last-played** — the queue entry the playback service last started: its
 index and its track path. Not the same as the queue's current position: the queue can be moved
 without playing (`QueueMoveTo`, a skip), and `Play` uses the difference
