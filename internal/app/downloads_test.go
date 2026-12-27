@@ -131,8 +131,8 @@ func TestSearchEvents_WithNoDownloadPopupAreDropped(t *testing.T) {
 	m := newIntegrationTestModel(t)
 
 	for _, event := range []core.Event{
-		core.SearchProgressed{Query: "low trust", Phase: core.SearchSearching},
-		core.SearchFinished{Query: "low trust", Err: errors.New("boom")},
+		core.SearchProgressed{ID: 1, Phase: core.SearchSearching},
+		core.SearchFinished{ID: 1, Err: errors.New("boom")},
 	} {
 		res, cmd := m.Update(ServiceSearchMsg{Event: event})
 		got, ok := res.(Model)
@@ -192,7 +192,8 @@ func queueingDownloadPopup(t *testing.T, m Model) (*download.Model, tea.Cmd) {
 	if dl.State() != download.StateSlskdSearching {
 		t.Fatalf("state = %d, want the slskd search", dl.State())
 	}
-	send(core.SearchFinished{Query: "Low Trust", Responses: []core.SlskdResponse{{
+	// The first search of the core: the model is new, its core too.
+	send(core.SearchFinished{ID: 1, Responses: []core.SlskdResponse{{
 		Username: "bob", HasFreeSlot: true,
 		Files: []core.SlskdFile{{Filename: `@@bob\Music\Album\01.flac`, Size: 3}},
 	}}})
