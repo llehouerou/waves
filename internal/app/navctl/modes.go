@@ -1,8 +1,6 @@
 // Package navctl provides navigation control types and utilities.
 package navctl
 
-import "slices"
-
 // ViewMode represents the current navigator view type.
 type ViewMode string
 
@@ -21,20 +19,6 @@ const (
 // (f f). The Downloads view has none.
 func (v ViewMode) HasSearch() bool {
 	return v != ViewDownloads
-}
-
-var Screens = []ViewMode{ViewLibrary, ViewFileBrowser, ViewPlaylists, ViewDownloads}
-
-func NextScreen(mode ViewMode) ViewMode { return stepScreen(mode, 1) }
-
-func PrevScreen(mode ViewMode) ViewMode { return stepScreen(mode, -1) }
-
-func stepScreen(mode ViewMode, delta int) ViewMode {
-	i := slices.Index(Screens, mode)
-	if i < 0 {
-		return Screens[0]
-	}
-	return Screens[(i+delta+len(Screens))%len(Screens)]
 }
 
 // FocusTarget represents which UI component has focus.

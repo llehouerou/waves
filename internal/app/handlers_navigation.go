@@ -2,6 +2,8 @@
 package app
 
 import (
+	"slices"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/handler"
@@ -9,7 +11,21 @@ import (
 	"github.com/llehouerou/waves/internal/keymap"
 )
 
-// handleViewKeys handles F1-F4 view switching and ctrl+right / ctrl+left.
+// views are the views in the order of the header, which ctrl+right and ctrl+left
+// go through.
+var views = [...]navctl.ViewMode{navctl.ViewLibrary, navctl.ViewFileBrowser, navctl.ViewPlaylists, navctl.ViewDownloads}
+
+// viewAt returns the view delta (1 or -1) away from the current one, wrapping
+// at the ends. It skips the downloads without slskd: the header hides them.
+func (m *Model) viewAt(delta int) navctl.ViewMode {
+	i := slices.Index(views[:], m.Navigation.ViewMode()) + delta + len(views)
+	if views[i%len(views)] == navctl.ViewDownloads && !m.Core.Downloads().Configured() {
+		i += delta
+	}
+	return views[i%len(views)]
+}
+
+// handleViewKeys handles view switching: F1, F2, F3, F4, ctrl+right, ctrl+left.
 func (m *Model) handleViewKeys(key string) handler.Result {
 	var newMode navctl.ViewMode
 	switch m.Keys.Resolve(key) { //nolint:exhaustive // only handling view switching actions
@@ -21,30 +37,26 @@ func (m *Model) handleViewKeys(key string) handler.Result {
 		newMode = navctl.ViewPlaylists
 	case keymap.ActionViewDownloads:
 		newMode = navctl.ViewDownloads
-	case keymap.ActionViewNextScreen:
-		newMode = navctl.NextScreen(m.Navigation.ViewMode())
-	case keymap.ActionViewPrevScreen:
-		newMode = navctl.PrevScreen(m.Navigation.ViewMode())
+	case keymap.ActionNextView:
+		newMode = m.viewAt(1)
+	case keymap.ActionPreviousView:
+		newMode = m.viewAt(-1)
 	default:
 		return handler.NotHandled
 	}
 
-	return handler.Handled(m.switchTo(newMode))
-}
+	var cmd tea.Cmd
+	if m.Navigation.ViewMode() != newMode {
+		m.Navigation.SetViewMode(newMode)
+		m.SetFocus(navctl.FocusNavigator)
+		m.SaveNavigationState()
 
-func (m *Model) switchTo(mode navctl.ViewMode) tea.Cmd {
-	if m.Navigation.ViewMode() == mode {
-		return nil
+		// Show the downloads as recorded, then as slskd sees them now
+		if newMode == navctl.ViewDownloads && m.Core.Downloads().Configured() {
+			cmd = m.loadAndRefreshDownloads()
+		}
 	}
-
-	m.Navigation.SetViewMode(mode)
-	m.SetFocus(navctl.FocusNavigator)
-	m.SaveNavigationState()
-
-	if mode == navctl.ViewDownloads && m.Core.Downloads().Configured() {
-		return m.loadAndRefreshDownloads()
-	}
-	return nil
+	return handler.Handled(cmd)
 }
 
 // loadAndRefreshDownloads shows the downloads as recorded and asks the core

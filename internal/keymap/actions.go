@@ -17,8 +17,8 @@ const (
 	ActionViewFileBrowser Action = "view_file_browser"
 	ActionViewPlaylists   Action = "view_playlists"
 	ActionViewDownloads   Action = "view_downloads"
-	ActionViewNextScreen  Action = "view_next_screen"
-	ActionViewPrevScreen  Action = "view_prev_screen"
+	ActionNextView        Action = "next_view"
+	ActionPreviousView    Action = "previous_view"
 
 	// Key sequence prefixes
 	ActionFPrefix Action = "f_prefix"

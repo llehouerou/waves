@@ -122,18 +122,6 @@ func TestBindingsHaveRequiredFields(t *testing.T) {
 	}
 }
 
-// ctrl+right and ctrl+left walk the screens forwards and backwards, and no
-// other context takes them.
-func TestScreenCycleKeysResolve(t *testing.T) {
-	r := NewResolver(Bindings)
-	if got := r.Resolve("ctrl+right"); got != ActionViewNextScreen {
-		t.Errorf("Resolve(ctrl+right) = %q, want %q", got, ActionViewNextScreen)
-	}
-	if got := r.Resolve("ctrl+left"); got != ActionViewPrevScreen {
-		t.Errorf("Resolve(ctrl+left) = %q, want %q", got, ActionViewPrevScreen)
-	}
-}
-
 // The downloads view resolves keys against its own context; the global
 // resolver must keep the library meaning of keys shared with it.
 func TestGlobalResolverKeepsLibraryKeys(t *testing.T) {

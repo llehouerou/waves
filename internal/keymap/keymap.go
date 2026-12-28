@@ -50,8 +50,8 @@ var Bindings = []Binding{
 	{ActionViewFileBrowser, []string{"f2"}, "File browser view", ContextGlobal},
 	{ActionViewPlaylists, []string{"f3"}, "Playlists view", ContextGlobal},
 	{ActionViewDownloads, []string{"f4"}, "Downloads view", ContextGlobal},
-	{ActionViewNextScreen, []string{"ctrl+right"}, "Next screen", ContextGlobal},
-	{ActionViewPrevScreen, []string{"ctrl+left"}, "Previous screen", ContextGlobal},
+	{ActionNextView, []string{"ctrl+right"}, "Next view", ContextGlobal},
+	{ActionPreviousView, []string{"ctrl+left"}, "Previous view", ContextGlobal},
 
 	// F-sequence prefix and actions
 	{ActionFPrefix, []string{"f"}, "Function prefix", ContextGlobal},
