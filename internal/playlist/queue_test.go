@@ -159,6 +159,9 @@ func TestQueue_Next_WithoutCurrentTrack(t *testing.T) {
 			if track := q.Next(); track != nil {
 				t.Errorf("mode %d shuffle %v: Next() = %v, want nil", mode, shuffle, track)
 			}
+			if track := q.SkipNext(); track != nil {
+				t.Errorf("mode %d shuffle %v: SkipNext() = %v, want nil", mode, shuffle, track)
+			}
 			if q.CurrentIndex() != -1 {
 				t.Errorf("mode %d shuffle %v: Next() moved to index %d, want -1", mode, shuffle, q.CurrentIndex())
 			}
@@ -207,6 +210,24 @@ func TestQueue_Next_RepeatOne(t *testing.T) {
 	}
 	if track == nil || track.Path != "/track0.mp3" {
 		t.Errorf("Next() = %v, want /track0.mp3", track)
+	}
+}
+
+func TestQueue_SkipNext_RepeatOneShuffle(t *testing.T) {
+	q := NewQueue()
+	q.Add(Track{}, Track{}, Track{}, Track{}, Track{})
+	q.SetRepeatMode(RepeatOne)
+	q.SetShuffle(true)
+
+	picked := map[int]bool{}
+	for range 100 {
+		q.JumpTo(1)
+		q.SkipNext()
+		picked[q.CurrentIndex()] = true
+	}
+
+	if picked[1] || len(picked) < 2 {
+		t.Errorf("picked %v, want random tracks other than the current one", picked)
 	}
 }
 

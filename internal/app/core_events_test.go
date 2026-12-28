@@ -58,9 +58,7 @@ func TestUpdate_ServiceVolumeChangedMsg_RedrawsThePlayerBarAndKeepsWatching(t *t
 	testPlayer(m.Core).SetState(player.Playing)
 	testPlayer(m.Core).SetTrackInfo(&tags.FileInfo{Tag: tags.Tag{Title: "A"}})
 	m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: 120, Height: 40})
-	for range 6 {
-		m.Core.Playback().AdjustVolume(-0.10) // what MPRIS would set: a client gets no event for its own
-	}
+	testPlayer(m.Core).SetVolume(0.4) // what MPRIS would set: a client gets no event for its own
 
 	m, cmd := updateModel(t, m, ServiceVolumeChangedMsg{})
 

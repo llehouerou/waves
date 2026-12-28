@@ -109,7 +109,7 @@ func TestTrackStart_OncePerStart(t *testing.T) {
 		{
 			name: "queue moves",
 			act: func(_ *testing.T, svc Service, _ *player.Mock) {
-				svc.QueueAdvance()
+				svc.SkipNext()
 				svc.QueueMoveTo(2)
 			},
 		},

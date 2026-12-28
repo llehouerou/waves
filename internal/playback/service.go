@@ -37,8 +37,19 @@ type Service interface {
 	ResumeAfterRunOut() error
 
 	// Queue position control (without playback); each emits QueueChange
-	QueueAdvance() *Track         // Advance queue position (respects modes), returns track
 	QueueMoveTo(index int) *Track // Move queue position to index, returns track
+	// SkipTo and SkipNext move the queue position as QueueMoveTo does, to index
+	// or to the next track (as Next does: repeat one does not hold it). With
+	// the player playing or paused, they return the version of the skip, the
+	// entry moved to left for StartSkipped; otherwise 0, no start pending.
+	SkipTo(index int) int
+	SkipNext() int
+	// StartSkipped starts the entry the skip of that version left, as Play
+	// does, if it is the latest skip and no track start, Stop, transition,
+	// QueueMoveTo or edit that leaves another entry current came since.
+	// Otherwise it does nothing. A track that finishes before then starts that
+	// entry at once.
+	StartSkipped(version int) error
 
 	// Queue edits: each is one undo step and emits QueueChange
 	AddTracks(tracks ...Track)
@@ -62,6 +73,10 @@ type Service interface {
 	// and a queue that ran out stay as they are, and the player is left alone.
 	// Emits QueueChange only when an entry of the queue changed.
 	RefreshLibraryTracks(tracks map[int64]Track)
+
+	// CommandCount grows with each command that moves playback or replaces the
+	// queue (see the implementation for the list).
+	CommandCount() uint64
 
 	// State queries
 	State() State

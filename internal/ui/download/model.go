@@ -15,11 +15,11 @@ import (
 
 // Downloads is what the popup asks of the downloads: whether there is a
 // slskd, a search of it, and queueing what the user picked. The search
-// reports through core.SearchProgressed and core.SearchFinished, which the
-// app hands to Update.
+// reports through core.SearchProgressed and core.SearchFinished, which carry
+// the ID Search returned and which the app hands to Update.
 type Downloads interface {
 	Configured() bool
-	Search(query string) error
+	Search(query string) (id int64, err error)
 	Queue(d core.Download) (id int64, err error)
 }
 
@@ -78,7 +78,7 @@ type Model struct {
 
 	// slskd state
 	downloads        Downloads            // nil in tests that never reach slskd
-	slskdQuery       string               // the search asked of the downloads: its events carry it
+	slskdSearch      int64                // the search asked of the downloads, as Search returned it: its events carry it; 0 when none
 	slskdRawResponse []core.SlskdResponse // Raw responses for re-filtering
 	slskdResults     []core.SlskdResult
 	slskdCursor      cursor.Cursor
@@ -238,7 +238,7 @@ func (m *Model) Reset() {
 	m.selectedRelease = nil
 	m.selectedReleaseDetails = nil
 	m.expectedTracks = 0
-	m.slskdQuery = ""
+	m.slskdSearch = 0
 	m.slskdRawResponse = nil
 	m.slskdResults = nil
 	m.slskdCursor.Reset()

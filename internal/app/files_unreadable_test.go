@@ -40,12 +40,17 @@ func lockFolder(t *testing.T, folder string, mode os.FileMode) {
 // on the entry selected.
 func newFilesModel(t *testing.T, folder, selected string) Model {
 	t.Helper()
+	return showFiles(t, newIntegrationTestModel(t), folder, selected)
+}
+
+// showFiles switches m to the Files view, as newFilesModel has it.
+func showFiles(t *testing.T, m Model, folder, selected string) Model {
+	t.Helper()
 	nav, err := openFileNav(folder)
 	if err != nil {
 		t.Fatalf("open file navigator: %v", err)
 	}
 	nav.FocusByName(selected)
-	m := newIntegrationTestModel(t)
 	m.Navigation.SetFileNav(nav)
 	m.Navigation.SetViewMode(navctl.ViewFileBrowser)
 	m.SetFocus(navctl.FocusNavigator)

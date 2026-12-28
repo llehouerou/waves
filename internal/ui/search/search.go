@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 )
 
@@ -122,7 +123,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		m.height = msg.Height
 
 	case tea.KeyPressMsg:
-		switch msg.String() {
+		switch keymap.Canonical(msg) {
 		case "esc":
 			return m, func() tea.Msg {
 				return ActionMsg(Result{Canceled: true})

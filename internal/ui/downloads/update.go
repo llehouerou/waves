@@ -30,7 +30,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 
 	// Handle view keys (only if focused), resolved against the downloads context
 	if key, ok := msg.(tea.KeyPressMsg); ok && m.IsFocused() {
-		switch keys.Resolve(key.String()) { //nolint:exhaustive // Only handling downloads actions
+		switch keys.Resolve(keymap.Canonical(key)) { //nolint:exhaustive // Only handling downloads actions
 		case keymap.ActionImportDownload:
 			// Open import popup for completed/verified downloads
 			d := m.SelectedDownload()

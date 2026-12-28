@@ -2,7 +2,9 @@ package core
 
 import (
 	"errors"
+	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -147,13 +149,13 @@ func TestPersistence_VolumeSurvivesARestart(t *testing.T) {
 	pb := first.Playback()
 
 	for range 3 {
-		pb.AdjustVolume(-0.10)
+		pb.VolumeDown()
 	}
-	if got := pb.Volume(); got != 0.7 {
-		t.Fatalf("volume = %v, want 0.7", got)
+	if got := pb.Volume(); !volumeIsThreeDown(got) {
+		t.Fatalf("volume = %v, want 0.729", got)
 	}
-	if mock.Volume() != 0.7 {
-		t.Errorf("player volume = %v, want 0.7", mock.Volume())
+	if got := mock.Volume(); !volumeIsThreeDown(got) {
+		t.Errorf("player volume = %v, want 0.729", got)
 	}
 	pb.ToggleMute()
 	if !pb.Muted() {
@@ -164,11 +166,11 @@ func TestPersistence_VolumeSurvivesARestart(t *testing.T) {
 	}
 
 	second, mock := newTestCore(t, Options{Database: database})
-	if got := second.Playback().Volume(); got != 0.7 || !second.Playback().Muted() {
-		t.Errorf("restored volume = %v muted = %v, want 0.7 muted", got, second.Playback().Muted())
+	if got := second.Playback().Volume(); !volumeIsThreeDown(got) || !second.Playback().Muted() {
+		t.Errorf("restored volume = %v muted = %v, want 0.729 muted", got, second.Playback().Muted())
 	}
-	if mock.Volume() != 0.7 || !mock.Muted() {
-		t.Errorf("player volume = %v muted = %v, want 0.7 muted", mock.Volume(), mock.Muted())
+	if got := mock.Volume(); !volumeIsThreeDown(got) || !mock.Muted() {
+		t.Errorf("player volume = %v muted = %v, want 0.729 muted", got, mock.Muted())
 	}
 }
 
@@ -176,7 +178,7 @@ func TestPersistence_VolumeIsSavedAsItChanges(t *testing.T) {
 	c, _ := newTestCore(t, Options{})
 	mgr := c.state
 
-	c.Playback().AdjustVolume(-0.10)
+	c.Playback().VolumeDown()
 
 	eventually(t, "the volume is saved", func() bool {
 		saved, err := mgr.GetVolume()
@@ -187,12 +189,73 @@ func TestPersistence_VolumeIsSavedAsItChanges(t *testing.T) {
 	})
 }
 
-func TestAdjustVolume_Unmutes(t *testing.T) {
+// The steps down from the top reach silence, never showing the same percent
+// twice, and from the last one heard the steps up come back through the same
+// levels.
+func TestVolumeSteps_UpUndoesDown(t *testing.T) {
+	c, mock := newTestCore(t, Options{})
+	pb := c.Playback()
+
+	levels := []float64{pb.Volume()}
+	for pb.Volume() > 0 && len(levels) < 100 {
+		pb.VolumeDown()
+		levels = append(levels, pb.Volume())
+	}
+
+	shown := make([]int, 0, len(levels))
+	for _, level := range levels {
+		shown = append(shown, int(math.Round(level*100)))
+	}
+	want := []int{
+		100, 90, 81, 73, 66, 59, 53, 48, 43, 39, 35, 31, 28, 25, 23, 21, 19, 17, 15, 14, 12, 11,
+		10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0,
+	}
+	if !slices.Equal(shown, want) {
+		t.Errorf("percents down = %v, want %v", shown, want)
+	}
+	lastHeard := len(levels) - 2
+	mock.SetVolume(levels[lastHeard])
+	for i := lastHeard - 1; i >= 0; i-- {
+		pb.VolumeUp()
+		if got := pb.Volume(); math.Abs(got-levels[i]) > 1e-9 {
+			t.Fatalf("step up to %v, want %v back", got, levels[i])
+		}
+	}
+}
+
+// A level the player bar shows as 0% is silence, wherever the steps came from.
+func TestVolumeDown_LeavesNoSoundAtZeroPercent(t *testing.T) {
+	c, mock := newTestCore(t, Options{})
+	for _, from := range []float64{0.014, 0.012, 0.005, 0.001, 0} { // set over MPRIS
+		mock.SetVolume(from)
+		c.Playback().VolumeDown()
+		if got := c.Playback().Volume(); got != 0 {
+			t.Errorf("volume one step down from %v = %v, want 0", from, got)
+		}
+	}
+}
+
+// A level the player bar shows as 100% is the top: no step up is left.
+func TestVolumeUp_ReachesTheTopAtAHundredPercent(t *testing.T) {
+	c, _ := newTestCore(t, Options{})
+	pb := c.Playback()
+	for range 15 {
+		pb.VolumeDown()
+	}
+	for range 15 {
+		pb.VolumeUp()
+	}
+	if got := pb.Volume(); got != 1 {
+		t.Errorf("volume 15 steps down and up = %v, want 1", got)
+	}
+}
+
+func TestVolumeDown_Unmutes(t *testing.T) {
 	c, _ := newTestCore(t, Options{})
 	pb := c.Playback()
 	pb.ToggleMute()
 
-	pb.AdjustVolume(-0.10)
+	pb.VolumeDown()
 
 	if pb.Muted() {
 		t.Error("still muted after a volume change")

@@ -88,14 +88,17 @@ func (m *Model) handleEnterKey() handler.Result {
 	}
 	// Container selected: replace queue with contents, play first track
 	// Track selected: replace queue with parent container, play selected track
+	var cmd tea.Cmd
 	if m.isSelectedItemContainer() {
-		if cmd := m.HandleQueueAction(QueueReplace); cmd != nil {
-			return handler.Handled(cmd)
-		}
-	} else if cmd := m.HandleContainerAndPlay(); cmd != nil {
-		return handler.Handled(cmd)
+		cmd = m.HandleQueueAction(QueueReplace)
+	} else {
+		cmd = m.HandleContainerAndPlay()
 	}
-	return handler.NotHandled
+	if cmd == nil {
+		return handler.NotHandled
+	}
+	// The navigator takes Enter too: it opens the folder being queued.
+	return handler.Handled(tea.Batch(cmd, m.Navigation.UpdateActiveNavigator(tea.KeyPressMsg{Code: tea.KeyEnter})))
 }
 
 // handleBrowserEnterKey handles the enter key for browser mode.

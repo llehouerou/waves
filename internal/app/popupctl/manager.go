@@ -380,7 +380,7 @@ func (p *Manager) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 
 	// ScanReport special handling (no Update method with keys)
 	if active == ScanReport {
-		key := msg.String()
+		key := keymap.Canonical(msg)
 		if key == "enter" || key == "esc" {
 			p.Hide(ScanReport)
 		}

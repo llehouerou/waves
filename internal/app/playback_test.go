@@ -2,8 +2,14 @@
 package app
 
 import (
+	"errors"
+	"slices"
 	"testing"
+	"time"
 
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/player"
 	"github.com/llehouerou/waves/internal/ui/queuepanel"
@@ -121,8 +127,89 @@ func TestJumpToQueueIndex_WhenPlaying_ReturnsTimeoutCmd(t *testing.T) {
 	if cmd == nil {
 		t.Error("expected timeout command when playing")
 	}
-	if m.PendingTrackIdx != 1 {
-		t.Errorf("PendingTrackIdx = %d, want 1", m.PendingTrackIdx)
+	if m.Core.Playback().QueueCurrentIndex() != 1 {
+		t.Errorf("CurrentIndex = %d, want 1", m.Core.Playback().QueueCurrentIndex())
+	}
+}
+
+// skipTimeout runs the command a skip key returned, waiting out its delay, and
+// returns the timeout it sends.
+func skipTimeout(t *testing.T, cmd tea.Cmd) TrackSkipTimeoutMsg {
+	t.Helper()
+	if cmd == nil {
+		t.Fatal("skip returned no command")
+	}
+	switch msg := cmd().(type) {
+	case TrackSkipTimeoutMsg:
+		return msg
+	case tea.BatchMsg:
+		for _, c := range msg {
+			if c == nil {
+				continue
+			}
+			if timeout, ok := c().(TrackSkipTimeoutMsg); ok {
+				return timeout
+			}
+		}
+	}
+	t.Fatal("skip command sent no TrackSkipTimeoutMsg")
+	return TrackSkipTimeoutMsg{}
+}
+
+// playingABC returns a model playing A, the first of A, B, C.
+func playingABC(t *testing.T) (Model, *player.Mock) {
+	t.Helper()
+	m := newIntegrationTestModel(t)
+	m.Core.Playback().ReplaceTracks(core.Track{Path: "/a.mp3"}, core.Track{Path: "/b.mp3"}, core.Track{Path: "/c.mp3"})
+	if err := m.Core.Playback().Play(); err != nil {
+		t.Fatalf("play: %v", err)
+	}
+	return m, testPlayer(m.Core)
+}
+
+// update feeds msg to m and returns the model and command it gave back.
+func update(m Model, msg tea.Msg) (Model, tea.Cmd) {
+	next, cmd := m.Update(msg)
+	return next.(Model), cmd //nolint:forcetypeassert // Update returns a Model
+}
+
+func TestTrackSkip_StopBeforeTheTimeoutStartsNothing(t *testing.T) {
+	m, mock := playingABC(t)
+
+	m, cmd := update(m, keyMsg("pgdown"))
+	m, _ = update(m, keyMsg("s"))
+	_, _ = update(m, skipTimeout(t, cmd))
+
+	if got := mock.PlayCalls(); !slices.Equal(got, []string{"/a.mp3"}) {
+		t.Errorf("PlayCalls = %v, want [/a.mp3]", got)
+	}
+}
+
+func TestTrackSkip_RapidSkipsStartOnlyTheLast(t *testing.T) {
+	m, mock := playingABC(t)
+
+	m, first := update(m, keyMsg("pgdown"))
+	m, last := update(m, keyMsg("pgdown"))
+	m, _ = update(m, skipTimeout(t, first))
+	if got := mock.PlayCalls(); !slices.Equal(got, []string{"/a.mp3"}) {
+		t.Fatalf("PlayCalls after the stale timeout = %v, want [/a.mp3]", got)
+	}
+	_, _ = update(m, skipTimeout(t, last))
+
+	if got := mock.PlayCalls(); !slices.Equal(got, []string{"/a.mp3", "/c.mp3"}) {
+		t.Errorf("PlayCalls = %v, want [/a.mp3 /c.mp3]", got)
+	}
+}
+
+func TestTrackSkip_FailedStartShowsTheError(t *testing.T) {
+	m, mock := playingABC(t)
+	mock.SetPlayError(errors.New("unreadable"))
+
+	m, cmd := update(m, keyMsg("pgdown"))
+	m, _ = update(m, skipTimeout(t, cmd))
+
+	if m.Popups.ActivePopup() == popupctl.None {
+		t.Error("a failed start of the skipped track showed no error")
 	}
 }
 
@@ -228,5 +315,34 @@ func newPlaybackTestModel(t testing.TB) *Model {
 		Core:         c,
 		Layout:       NewLayoutManager(queuepanel.New(c.Playback())),
 		loadingState: loadingDone,
+	}
+}
+
+// Volume up is on + and on =, so it needs no shift; - lowers it. The wheel over
+// the player bar does the same.
+func TestVolumeInputs_RaiseAndLowerTheVolume(t *testing.T) {
+	m, mock := playingABC(t)
+	m.loadingState = loadingDone
+	wheel := func(button tea.MouseButton) tea.Msg {
+		return tea.MouseWheelMsg{Y: m.PlayerBarRow() - 1, Button: button}
+	}
+
+	for _, input := range []struct {
+		name string
+		msg  tea.Msg
+		up   bool
+	}{
+		{"=", keyMsg("="), true},
+		{"+", keyMsg("+"), true},
+		{"-", keyMsg("-"), false},
+		{"wheel up", wheel(tea.MouseWheelUp), true},
+		{"wheel down", wheel(tea.MouseWheelDown), false},
+	} {
+		mock.SetVolume(0.5)
+		m.LastVolumeScrollTime = time.Time{} // past the debounce
+		m, _ = updateModel(t, m, input.msg)
+		if got := m.Core.Playback().Volume(); (got > 0.5) != input.up || got == 0.5 {
+			t.Errorf("volume after %s = %v from 0.5, want up %v", input.name, got, input.up)
+		}
 	}
 }

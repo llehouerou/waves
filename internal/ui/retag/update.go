@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/tags"
 	"github.com/llehouerou/waves/internal/ui/cursor"
 	"github.com/llehouerou/waves/internal/ui/fit"
@@ -69,7 +70,7 @@ func (m *Model) complete() tea.Msg {
 
 // handleKey handles key presses based on current state.
 func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
-	key := msg.String()
+	key := keymap.Canonical(msg)
 
 	// Handle search input mode first
 	if m.searchMode {
@@ -102,7 +103,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
 
 // handleSearchInput handles key presses in search mode.
 func (m *Model) handleSearchInput(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
-	key := msg.String()
+	key := keymap.Canonical(msg)
 
 	switch key {
 	case "esc":

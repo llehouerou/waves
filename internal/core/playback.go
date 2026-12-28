@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/llehouerou/waves/internal/errmsg"
@@ -75,7 +74,9 @@ type playbackAPI interface {
 	SeekTo(position time.Duration) error
 	JumpTo(index int) error
 
-	QueueAdvance() *Track
+	SkipTo(index int) int
+	SkipNext() int
+	StartSkipped(version int) error
 	QueueMoveTo(index int) *Track
 	AddTracks(tracks ...Track)
 	ReplaceTracks(tracks ...Track) *Track
@@ -84,6 +85,7 @@ type playbackAPI interface {
 	ClearQueue()
 	Undo() bool
 	Redo() bool
+	CommandCount() uint64
 
 	State() State
 	IsPlaying() bool
@@ -127,14 +129,40 @@ func (p *Playback) Muted() bool {
 	return p.core.player.Muted()
 }
 
-// AdjustVolume changes the volume by delta, and unmutes.
-func (p *Playback) AdjustVolume(delta float64) {
+// A volume step is a share of the level: the level is the gain, so a fixed step
+// is hardly heard at the top and a jump at the bottom.
+const (
+	volumeStepShare = 0.1
+	volumeStepFloor = 0.01 // the smallest change the player bar shows
+)
+
+// VolumeUp raises the volume one step, the one VolumeDown took, and unmutes.
+func (p *Playback) VolumeUp() {
+	level := p.Volume()
+	level = max(level/(1-volumeStepShare), level+volumeStepFloor)
+	if level > 1-volumeStepFloor/2 {
+		level = 1 // the player bar shows 100%: no step may be left
+	}
+	p.setVolume(level)
+}
+
+// VolumeDown lowers the volume one step, and unmutes.
+func (p *Playback) VolumeDown() {
+	level := p.Volume()
+	level = min(level*(1-volumeStepShare), level-volumeStepFloor)
+	if level < volumeStepFloor/2 {
+		level = 0 // the player bar shows 0%: no sound may be left
+	}
+	p.setVolume(level)
+}
+
+// setVolume sets the volume, which the player keeps between 0 and 1, and unmutes.
+func (p *Playback) setVolume(level float64) {
 	pl := p.core.player
 	if pl.Muted() {
 		pl.SetMuted(false)
 	}
-	// Rounded to the percent: steps of 0.1 would otherwise drift to 0.7000001.
-	pl.SetVolume(math.Round((pl.Volume()+delta)*100) / 100)
+	pl.SetVolume(level)
 	mark(p.core.volumeDirty)
 	p.core.volumeChanged()
 }

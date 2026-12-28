@@ -14,6 +14,7 @@ import (
 	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/navigator"
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/download"
@@ -44,7 +45,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if !ok {
 		return next, cmd
 	}
-	if _, tick := msg.(TickMsg); !tick && nm.loadingState == loadingDone {
+	// After every message: any may have cancelled a pending replace, or brought
+	// the tracks others waited for. Not once closing: nothing may reach the core.
+	settled := false
+	if !nm.closing {
+		pending := len(nm.queueRequests)
+		nm.settleQueueRequests()
+		settled = len(nm.queueRequests) != pending
+	}
+	// A tick moves the player bar only, unless it found a request to settle.
+	if _, tick := msg.(TickMsg); (!tick || settled) && nm.loadingState == loadingDone {
 		nm.panels = nm.renderPanels()
 	}
 	if nm.closing {
@@ -143,14 +153,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	// Notification messages
 	case NotificationClearMsg:
-		// Remove the specific notification by ID
-		for i, n := range m.Notifications {
-			if n.ID == msg.ID {
-				m.Notifications = append(m.Notifications[:i], m.Notifications[i+1:]...)
-				break
-			}
-		}
-		m.ResizeComponents()
+		m.removeNotification(msg.ID)
+		return m, nil
+
+	// The files of the Files view, read for the queue
+	case QueueReadMsg:
+		m.handleQueueRead(msg)
+		return m, nil
+	case readingDelayMsg:
+		m.handleReadingDelay(msg)
 		return m, nil
 
 	case StderrMsg:
@@ -188,11 +199,11 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			}
 			m.LastVolumeScrollTime = now
 
-			delta := 0.10
 			if msg.Mouse().Button == tea.MouseWheelDown {
-				delta = -0.10
+				m.Core.Playback().VolumeDown()
+			} else {
+				m.Core.Playback().VolumeUp()
 			}
-			m.Core.Playback().AdjustVolume(delta)
 			return m, nil
 		}
 	}
@@ -335,7 +346,7 @@ func (m Model) handleWindowSize(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 // underneath; any other key is dropped. The components it would reach may not
 // be built yet, and the user cannot see what it would do (issue #276).
 func (m Model) handleStartupKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if r := m.handleQuitKeys(msg.String()); r.Handled {
+	if r := m.handleQuitKeys(keymap.Canonical(msg)); r.Handled {
 		return m, r.Cmd
 	}
 	return m, nil
@@ -353,7 +364,7 @@ func (m Model) handleKeyMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	key := msg.String()
+	key := keymap.Canonical(msg)
 
 	// Secret demo mode: Ctrl+Alt+D forces library view with album mode,
 	// loaded and on the album selected in the library, as V opens it

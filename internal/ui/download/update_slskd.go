@@ -6,12 +6,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/core"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui/popup"
 )
 
 // handleSlskdPhaseKey handles keyboard input in the slskd phase.
 func (m *Model) handleSlskdPhaseKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	switch msg.String() {
+	switch keymap.Canonical(msg) {
 	case keyEnter:
 		cmd := m.handleSlskdEnter()
 		return m, cmd
@@ -130,8 +131,9 @@ func (m *Model) cycleFormatFilter() {
 func (m *Model) startSlskdSearch() {
 	m.state = StateSlskdSearching
 	m.statusMsg = "Searching slskd..."
-	m.slskdQuery = fmt.Sprintf("%s %s", m.selectedArtist.Name, m.selectedReleaseGroup.Title)
-	if err := m.downloads.Search(m.slskdQuery); err != nil {
+	id, err := m.downloads.Search(fmt.Sprintf("%s %s", m.selectedArtist.Name, m.selectedReleaseGroup.Title))
+	m.slskdSearch = id
+	if err != nil {
 		m.searchFailed(err)
 	}
 }
@@ -144,14 +146,15 @@ func (m *Model) searchFailed(err error) {
 }
 
 // ownSearch reports whether an event of the core is about the search this
-// popup is waiting for: not one a popup closed since left running.
-func (m *Model) ownSearch(query string) bool {
-	return m.state == StateSlskdSearching && query == m.slskdQuery
+// popup is waiting for: not one a popup closed since left running, nor one
+// this popup asked before.
+func (m *Model) ownSearch(id int64) bool {
+	return m.state == StateSlskdSearching && id == m.slskdSearch
 }
 
 // handleSearchProgressed shows where the search is.
 func (m *Model) handleSearchProgressed(e core.SearchProgressed) (popup.Popup, tea.Cmd) {
-	if !m.ownSearch(e.Query) {
+	if !m.ownSearch(e.ID) {
 		return m, nil
 	}
 	switch e.Phase {
@@ -177,7 +180,7 @@ func (m *Model) handleSearchProgressed(e core.SearchProgressed) (popup.Popup, te
 // handleSearchFinished processes the end of the search: its responses, or
 // its failure.
 func (m *Model) handleSearchFinished(e core.SearchFinished) (popup.Popup, tea.Cmd) {
-	if !m.ownSearch(e.Query) {
+	if !m.ownSearch(e.ID) {
 		return m, nil
 	}
 	if e.Err != nil {

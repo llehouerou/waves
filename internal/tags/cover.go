@@ -1,6 +1,7 @@
 package tags
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,6 +39,12 @@ func ExtractCoverArt(path string) (data []byte, mimeType string, err error) {
 
 // ExtractEmbeddedArt reads embedded cover art from an audio file's metadata.
 func ExtractEmbeddedArt(path string) (data []byte, mimeType string, err error) {
+	// Some malformed files make dhowden/tag panic, which would end waves.
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("malformed tags: %v", r)
+		}
+	}()
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, "", err

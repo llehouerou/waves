@@ -88,7 +88,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 
 	// Handle custom keys (only if focused)
 	if key, ok := msg.(tea.KeyPressMsg); ok && m.IsFocused() {
-		return m.handleAction(keys.Resolve(key.String()))
+		return m.handleAction(keys.Resolve(keymap.Canonical(key)))
 	}
 
 	return m, nil
@@ -104,9 +104,8 @@ func (m Model) handleAction(a keymap.Action) (Model, tea.Cmd) {
 			return m, actionCmd(m.keepOnlySelected())
 		}
 	case keymap.ActionClear:
-		if m.queue.QueueLen() > 0 {
-			return m, actionCmd(m.clearExceptPlaying())
-		}
+		// On an empty queue too: it drops what is still to be queued.
+		return m, actionCmd(m.clearExceptPlaying())
 	case keymap.ActionClearSelect:
 		if !m.HasSelection() {
 			return m, actionCmd(Leave{})

@@ -201,6 +201,8 @@ internal/
 - BROADCAST: All children need it (`tea.WindowSizeMsg`)
 - DELEGATE: Only focused child handles (`hjkl` navigation)
 - TARGET: Route by message type (`NavigationChangedMsg`)
+- Keys: read a key press with `keymap.Canonical(msg)`, never `msg.String()`, so bindings work
+  on a Russian keyboard layout; text fields excepted (they take `msg.Text`)
 
 **State Ownership**
 - Playback (queue, volume, scrobbling, radio), library (sources, scan, retag, search index),

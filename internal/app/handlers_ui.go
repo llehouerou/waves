@@ -12,6 +12,7 @@ import (
 	"github.com/llehouerou/waves/internal/app/popupctl"
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/navigator"
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/albumview"
@@ -85,6 +86,9 @@ func (m Model) handleQueuePanelAction(a action.Action) (tea.Model, tea.Cmd) {
 		cmd := m.PlayTrackAtIndex(act.Index)
 		return m, cmd
 	case queuepanel.RemoveTracks:
+		if act.Clear {
+			m.queueRequests = nil // a clear takes what was asked before it
+		}
 		m.Core.Playback().RemoveTracks(act.Indices)
 		m.Layout.QueuePanel().QueueChanged()
 		return m, nil
@@ -220,21 +224,11 @@ func (m Model) handleAlbumViewQueueAction(act albumview.QueueAlbum) (tea.Model, 
 		m.Popups.ShowOpError(errmsg.OpQueueAdd, err)
 		return m, nil
 	}
-	if len(tracks) == 0 {
-		return m, nil
-	}
-
+	queueAction := QueueAdd
 	if act.Replace {
-		m.Core.Playback().ReplaceTracks(tracks...)
-	} else {
-		m.Core.Playback().AddTracks(tracks...)
+		queueAction = QueueReplace
 	}
-	m.queueEdited()
-
-	if act.Replace {
-		cmd := m.PlayTrackAtIndex(0)
-		return m, cmd
-	}
+	m.queueTracks(queueAction, tracks, 0)
 
 	return m, nil
 }
@@ -555,7 +549,7 @@ func (m Model) handleLyricsAction(a action.Action) (tea.Model, tea.Cmd) {
 		return m, nil
 	case lyricsui.Passthrough:
 		// Pass the key to playback handlers
-		result := m.handlePlaybackKeys(act.Key.String())
+		result := m.handlePlaybackKeys(keymap.Canonical(act.Key))
 		return m, result.Cmd
 	}
 	return m, nil
