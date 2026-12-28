@@ -191,6 +191,7 @@ The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by k
 | `F2` | File browser view |
 | `F3` | Playlists view |
 | `F4` | Downloads view |
+| `Ctrl+Right` / `Ctrl+Left` | Next/previous view |
 
 ### F-Sequence Commands
 

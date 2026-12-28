@@ -2,6 +2,8 @@
 package app
 
 import (
+	"slices"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/llehouerou/waves/internal/app/handler"
@@ -9,7 +11,21 @@ import (
 	"github.com/llehouerou/waves/internal/keymap"
 )
 
-// handleViewKeys handles F1, F2, F3, F4 view switching.
+// views are the views in the order of the header, which ctrl+right and ctrl+left
+// go through.
+var views = [...]navctl.ViewMode{navctl.ViewLibrary, navctl.ViewFileBrowser, navctl.ViewPlaylists, navctl.ViewDownloads}
+
+// viewAt returns the view delta (1 or -1) away from the current one, wrapping
+// at the ends. It skips the downloads without slskd: the header hides them.
+func (m *Model) viewAt(delta int) navctl.ViewMode {
+	i := slices.Index(views[:], m.Navigation.ViewMode()) + delta + len(views)
+	if views[i%len(views)] == navctl.ViewDownloads && !m.Core.Downloads().Configured() {
+		i += delta
+	}
+	return views[i%len(views)]
+}
+
+// handleViewKeys handles view switching: F1, F2, F3, F4, ctrl+right, ctrl+left.
 func (m *Model) handleViewKeys(key string) handler.Result {
 	var newMode navctl.ViewMode
 	switch m.Keys.Resolve(key) { //nolint:exhaustive // only handling view switching actions
@@ -21,6 +37,10 @@ func (m *Model) handleViewKeys(key string) handler.Result {
 		newMode = navctl.ViewPlaylists
 	case keymap.ActionViewDownloads:
 		newMode = navctl.ViewDownloads
+	case keymap.ActionNextView:
+		newMode = m.viewAt(1)
+	case keymap.ActionPreviousView:
+		newMode = m.viewAt(-1)
 	default:
 		return handler.NotHandled
 	}
