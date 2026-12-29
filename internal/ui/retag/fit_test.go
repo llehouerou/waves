@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
 
@@ -142,5 +144,63 @@ func TestRetag_ScrollKeysDoNothingInTheLists(t *testing.T) {
 	}
 	if len(h.Commands()) != 0 {
 		t.Errorf("the scroll keys started %d commands", len(h.Commands()))
+	}
+}
+
+// The wheel turns what the popup shows one row at a time, as up and down do:
+// the tags of the tag preview, the cursor of a list. A click turns nothing.
+func TestRetag_WheelTurnsTheTagPreviewAndTheLists(t *testing.T) {
+	h, m, _ := previewingPopup(t)
+	sizeFor(m, 80, 24)
+	first := tagsShown(h)
+
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	if got := tagsShown(h); !strings.HasPrefix(got, "(2-") {
+		t.Errorf("wheel down: %q, want from tag 2", got)
+	}
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	if got := tagsShown(h); got != first {
+		t.Errorf("wheel up: %q, want %q", got, first)
+	}
+	h.AssertDrops(t, tea.MouseClickMsg{Button: tea.MouseLeft})
+	if len(h.Commands()) != 0 || m.state != StateTagPreview {
+		t.Errorf("the wheel: state %d, %d commands", m.state, len(h.Commands()))
+	}
+
+	hl, hm := listingPopup(t, mixedGroups()...)
+	sizeFor(hm, 80, 24)
+	before := hm.releaseGroupCursor.Pos()
+
+	hl.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	if hm.releaseGroupCursor.Pos() != before+1 {
+		t.Errorf("wheel down in the list: cursor at %d, want %d", hm.releaseGroupCursor.Pos(), before+1)
+	}
+	hl.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	if hm.releaseGroupCursor.Pos() != before {
+		t.Errorf("wheel up in the list: cursor at %d, want %d", hm.releaseGroupCursor.Pos(), before)
+	}
+}
+
+// A query being typed takes the wheel: the cursor of the list stays where it
+// was, as it does for j and k.
+func TestRetag_WheelWhileAQueryIsTypedTakesNothing(t *testing.T) {
+	h, m := listingPopup(t, mixedGroups()...)
+	sizeFor(m, 80, 24)
+
+	h.SendKey("/")
+	h.ClearCommands()
+	before := m.releaseGroupCursor.Pos()
+
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+
+	if !m.searchMode {
+		t.Error("the wheel leaves the query being typed")
+	}
+	if m.releaseGroupCursor.Pos() != before {
+		t.Errorf("cursor at %d after a notch down while a query is typed, want %d",
+			m.releaseGroupCursor.Pos(), before)
+	}
+	if len(h.Commands()) != 0 {
+		t.Errorf("the wheel started %d commands while a query is typed", len(h.Commands()))
 	}
 }

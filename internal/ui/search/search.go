@@ -7,6 +7,7 @@ import (
 
 	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
+	"github.com/llehouerou/waves/internal/ui/popup"
 )
 
 // Func is a function that searches for items matching a query.
@@ -139,16 +140,10 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			}
 
 		case "up", "ctrl+p":
-			if m.cursor > 0 {
-				m.cursor--
-				m.adjustOffset()
-			}
+			m.walk(-1)
 
 		case "down", "ctrl+n":
-			if m.cursor < len(m.matches)-1 {
-				m.cursor++
-				m.adjustOffset()
-			}
+			m.walk(1)
 
 		case "backspace":
 			if m.query != "" {
@@ -163,11 +158,28 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			m.typeText(msg.Text)
 		}
 
+	case tea.MouseMsg:
+		// The wheel walks the matches one at a time, as up and down do.
+		if rows := popup.WheelStep(msg); rows != popup.WheelNone {
+			m.walk(rows)
+		}
+
 	case tea.PasteMsg:
 		m.typeText(msg.Content)
 	}
 
 	return m, nil
+}
+
+// walk moves the cursor by rows through the matches, stopping at the ends of
+// the list, and the window of the list with it.
+func (m *Model) walk(rows int) {
+	next := min(max(m.cursor+rows, 0), max(len(m.matches)-1, 0))
+	if next == m.cursor {
+		return
+	}
+	m.cursor = next
+	m.adjustOffset()
 }
 
 // typeText adds what a key press or a paste types to the query.

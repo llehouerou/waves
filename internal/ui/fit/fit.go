@@ -137,6 +137,12 @@ func (p Page) Scroll(key string) int {
 	return p.move(key, p.first, p.lastPage)
 }
 
+// ScrollBy is the first item shown once the wheel turns the page by rows: one
+// row per notch, stopping at the first item and at the last page.
+func (p Page) ScrollBy(rows int) int {
+	return min(max(p.first+rows, 0), p.lastPage)
+}
+
 // Step is the item the cursor of a list moves to from item cursor once key
 // moves it, on a list of total items: by the keys Scroll takes, but G/end
 // move it to the last item.

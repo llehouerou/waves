@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/llehouerou/waves/internal/core"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -346,4 +348,39 @@ func TestImport_ScrollKeysAreHarmlessInAShortPopup(t *testing.T) {
 			t.Errorf("state %d, %d commands", m.state, len(h.Commands()))
 		}
 	}
+}
+
+// The wheel turns the path preview one file at a time when there is no second
+// library source to select, and selects the source when there is: the list
+// stays where it is. A click turns nothing.
+func TestImport_PathPreviewWheelTurnsTheFilesOrTheSource(t *testing.T) {
+	t.Run("one source", func(t *testing.T) {
+		h, _ := pathPreview(t, longPlan(30), []string{"/music/only"}, 100, 40)
+		page := 19
+
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+		assertListed(t, h, 2, page+1, 30)
+
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+		assertListed(t, h, 1, page, 30)
+
+		h.SendMsg(tea.MouseClickMsg{Button: tea.MouseLeft})
+		assertListed(t, h, 1, page, 30)
+	})
+
+	t.Run("two sources", func(t *testing.T) {
+		h, m := pathPreview(t, longPlan(30), sampleLibrarySources(), 80, 40)
+
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+		if m.selectedSource != 1 {
+			t.Errorf("selected source %d, want 1", m.selectedSource)
+		}
+		assertListed(t, h, 1, 6, 30)
+
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+		if m.selectedSource != 0 {
+			t.Errorf("selected source %d, want 0", m.selectedSource)
+		}
+		assertListed(t, h, 1, 6, 30)
+	})
 }

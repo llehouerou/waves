@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -162,6 +164,89 @@ func TestHelpBindings_ScrollUpAtTopDoesNothing(t *testing.T) {
 
 	if m.scrollOffset != 0 {
 		t.Errorf("scroll offset = %d, want 0 when at top", m.scrollOffset)
+	}
+}
+
+// The wheel turns the list one row at a time, as j and k do.
+
+func TestHelpBindings_WheelScrollsDown(t *testing.T) {
+	h := newTestHelpPopup([]string{"global", "playback", "navigator"})
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+	before := m.scrollOffset
+
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+
+	if m.scrollOffset <= before {
+		t.Errorf("scroll offset = %d after two notches down, want more than %d", m.scrollOffset, before)
+	}
+}
+
+func TestHelpBindings_WheelScrollsUp(t *testing.T) {
+	h := newTestHelpPopup([]string{"global", "playback", "navigator"})
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+	for range 3 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	}
+	afterDown := m.scrollOffset
+
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+
+	if m.scrollOffset >= afterDown {
+		t.Errorf("scroll offset = %d after a notch up, want less than %d", m.scrollOffset, afterDown)
+	}
+}
+
+// At the top of the list the wheel up turns nothing, and at the bottom the
+// wheel down turns nothing.
+func TestHelpBindings_WheelStopsAtTheEndsOfTheList(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+	for range 5 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	}
+	if m.scrollOffset != 0 {
+		t.Errorf("scroll offset = %d, want 0 at the top", m.scrollOffset)
+	}
+
+	for range 200 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	}
+	if got := m.scrollOffset; got != m.maxScroll() {
+		t.Errorf("scroll offset = %d, want %d at the bottom", got, m.maxScroll())
+	}
+}
+
+// A click and a motion turn nothing.
+func TestHelpBindings_MouseThatIsNotTheWheelDoesNothing(t *testing.T) {
+	h := newTestHelpPopup([]string{"global", "playback", "navigator"})
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+	for range 3 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	}
+	scrolled := m.scrollOffset
+
+	h.AssertDrops(t, tea.MouseClickMsg{Button: tea.MouseLeft})
+	h.AssertDrops(t, tea.MouseMotionMsg{})
+
+	if m.scrollOffset != scrolled {
+		t.Errorf("scroll offset = %d, want %d: a mouse that is not the wheel turns nothing", m.scrollOffset, scrolled)
 	}
 }
 

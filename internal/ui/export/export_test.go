@@ -1220,3 +1220,40 @@ func TestExport_ADeletedTargetLeavesTheCursorOnItsRow(t *testing.T) {
 		})
 	}
 }
+
+// The wheel walks the targets one at a time, as up and down do, over the
+// "New target" option too, and stops at its ends. A name being typed takes
+// nothing.
+func TestExport_WheelWalksTheTargets(t *testing.T) {
+	h := newExportPopupWithTargets(sampleTargets(), sampleVolumes())
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+
+	for range 5 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	}
+	if m.selectedIdx != len(sampleTargets()) { // the "New target" option
+		t.Errorf("selectedIdx = %d, want %d", m.selectedIdx, len(sampleTargets()))
+	}
+
+	for range 5 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	}
+	if m.selectedIdx != 0 {
+		t.Errorf("selectedIdx = %d, want 0", m.selectedIdx)
+	}
+
+	held := m.selectedIdx
+	h.SendKey("r") // a name being typed
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	if m.state != StateRenameTarget || m.renameInput != "USB Drive" {
+		t.Errorf("state = %d, input = %q: the wheel leaves the name being typed alone", m.state, m.renameInput)
+	}
+	if m.selectedIdx != held {
+		t.Errorf("selectedIdx = %d after a notch down while a name is typed, want %d: the list stays where it was",
+			m.selectedIdx, held)
+	}
+}

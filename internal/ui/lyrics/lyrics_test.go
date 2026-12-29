@@ -496,3 +496,78 @@ func makeSampleLines(count int) []core.LyricsLine {
 type testError string
 
 func (e testError) Error() string { return string(e) }
+
+// The wheel turns the lyrics one line at a time, as j and k do, and takes the
+// lyrics off the auto-scroll that follows playback.
+func TestLyrics_WheelScrolls(t *testing.T) {
+	lines := makeSampleLines(50) // more than visibleHeight (30)
+	h := newLoadedLyricsPopup(lines)
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+	if !m.autoScroll {
+		t.Fatal("the lyrics start on the auto-scroll")
+	}
+
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	if m.scrollOffset <= 0 {
+		t.Errorf("scroll offset = %d after two notches down, want more than 0", m.scrollOffset)
+	}
+	if m.autoScroll {
+		t.Error("the wheel leaves the auto-scroll on")
+	}
+
+	afterDown := m.scrollOffset
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	if m.scrollOffset >= afterDown {
+		t.Errorf("scroll offset = %d after a notch up, want less than %d", m.scrollOffset, afterDown)
+	}
+}
+
+// At the ends of the lyrics the wheel turns nothing further.
+func TestLyrics_WheelStopsAtTheEndsOfTheLyrics(t *testing.T) {
+	lines := makeSampleLines(50)
+	h := newLoadedLyricsPopup(lines)
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+
+	for range 100 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	}
+	if m.scrollOffset != 0 {
+		t.Errorf("scroll offset = %d, want 0 at the top", m.scrollOffset)
+	}
+
+	for range 100 {
+		h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	}
+	if got := m.scrollOffset; got != m.maxScroll() {
+		t.Errorf("scroll offset = %d, want %d at the bottom", got, m.maxScroll())
+	}
+}
+
+// A click and a motion turn nothing, and pass no key on.
+func TestLyrics_MouseThatIsNotTheWheelDoesNothing(t *testing.T) {
+	lines := makeSampleLines(50)
+	h := newLoadedLyricsPopup(lines)
+
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	scrolled := m.scrollOffset
+
+	h.AssertDrops(t, tea.MouseClickMsg{Button: tea.MouseLeft})
+	h.AssertDrops(t, tea.MouseMotionMsg{})
+
+	if m.scrollOffset != scrolled {
+		t.Errorf("scroll offset = %d, want %d", m.scrollOffset, scrolled)
+	}
+}

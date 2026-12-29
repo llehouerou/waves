@@ -155,6 +155,24 @@ func TestPage_ScrollKeys(t *testing.T) {
 	}
 }
 
+// The wheel turns a page one row per notch, and stops at its ends.
+func TestPage_ScrollByRows(t *testing.T) {
+	v := sample(10, 12) // 6 items a page, the last page from item 5
+	for _, c := range []struct {
+		from int
+		rows int
+		to   int
+	}{
+		{0, 1, 1}, {3, 1, 4}, {0, -1, 0}, {3, -1, 2}, {0, 0, 0},
+		{4, 1, 4}, {4, -1, 3}, {4, 10, 4}, // at the last page, and past its end
+		{9, 1, 4}, {9, -1, 3}, // from past the last page, from the last page
+	} {
+		if got := v.At(c.from).ScrollBy(c.rows); got != c.to {
+			t.Errorf("%d rows from %d: %d, want %d", c.rows, c.from, got, c.to)
+		}
+	}
+}
+
 // A page that follows a cursor keeps the window it had while the cursor is
 // two items or more from its edges, and moves only as far as it takes.
 func TestView_FollowingACursorMovesTheWindowOnlyNearItsEdge(t *testing.T) {

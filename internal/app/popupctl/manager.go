@@ -372,14 +372,8 @@ func (p *Manager) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 		return true, nil
 	}
 
-	// Find highest-priority active popup
-	active := p.ActivePopup()
-	if active == None {
-		return false, nil
-	}
-
-	// ScanReport special handling (no Update method with keys)
-	if active == ScanReport {
+	// ScanReport takes only enter and esc: it has no Update to take a key.
+	if p.ActivePopup() == ScanReport {
 		key := keymap.Canonical(msg)
 		if key == "enter" || key == "esc" {
 			p.Hide(ScanReport)
@@ -387,20 +381,32 @@ func (p *Manager) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 		return true, nil
 	}
 
-	pop := p.popups[active]
-	if pop == nil {
-		return false, nil
-	}
+	return p.routeToActive(msg)
+}
 
-	// Route to popup's Update
-	updated, cmd := pop.Update(msg)
-	p.popups[active] = updated
-	return true, cmd
+// HandleMouse routes the wheel to the active popup, which turns what it shows
+// when it has more of it than its box holds. A click, a motion and any other
+// mouse message take nothing, and so does the wheel over an error or a scan
+// report, which show nothing to turn. Nothing falls through to what is under
+// the popup: the panels take no mouse while one is open.
+func (p *Manager) HandleMouse(msg tea.MouseMsg) tea.Cmd {
+	if popup.WheelStep(msg) == popup.WheelNone {
+		return nil
+	}
+	_, cmd := p.routeToActive(msg)
+	return cmd
 }
 
 // HandlePaste routes a paste to the active popup, which types it into its text
 // field if it shows one. Returns (handled, cmd) like HandleKey.
 func (p *Manager) HandlePaste(msg tea.PasteMsg) (bool, tea.Cmd) {
+	return p.routeToActive(msg)
+}
+
+// routeToActive hands msg to the active popup, which takes it or leaves it.
+// An error popup and a scan report have no Update to take a message, so they
+// take nothing. handled is false when no popup is open.
+func (p *Manager) routeToActive(msg tea.Msg) (bool, tea.Cmd) {
 	if p.errorMsg != "" {
 		return true, nil
 	}

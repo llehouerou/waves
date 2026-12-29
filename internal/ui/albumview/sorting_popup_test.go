@@ -371,3 +371,20 @@ func TestSortingPopup_InactiveEmptyView(t *testing.T) {
 		t.Errorf("inactive popup view = %q, want empty", h.View())
 	}
 }
+
+// The wheel walks the fields one at a time, as up and down do.
+func TestSortingPopup_WheelWalksTheFields(t *testing.T) {
+	h := newTestSortingPopup(nil)
+
+	wheel(h, true)  // SortFieldReleaseDate
+	wheel(h, true)  // SortFieldAddedAt
+	wheel(h, false) // back to SortFieldReleaseDate
+
+	h.SendKey("space")
+	h.SendEnter()
+
+	result := getSortingApplied(t, h)
+	if len(result.Criteria) != 1 || result.Criteria[0].Field != SortFieldReleaseDate {
+		t.Errorf("Criteria = %v, want one SortFieldReleaseDate", result.Criteria)
+	}
+}

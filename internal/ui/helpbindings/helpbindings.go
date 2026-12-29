@@ -82,8 +82,19 @@ func (m *Model) Init() tea.Cmd {
 	return nil
 }
 
-// Update implements popup.Popup.
+// Update implements popup.Popup. The wheel turns the list one row at a time,
+// as j and k do.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
+	if mouse, ok := msg.(tea.MouseMsg); ok {
+		switch popup.WheelStep(mouse) {
+		case popup.WheelUp:
+			m.scrollBy(popup.WheelUp)
+		case popup.WheelDown:
+			m.scrollBy(popup.WheelDown)
+		}
+		return m, nil
+	}
+
 	keyMsg, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
@@ -94,16 +105,17 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	case "?", "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
 	case "j", "down":
-		maxScroll := m.maxScroll()
-		if m.scrollOffset < maxScroll {
-			m.scrollOffset++
-		}
+		m.scrollBy(1)
 	case "k", "up":
-		if m.scrollOffset > 0 {
-			m.scrollOffset--
-		}
+		m.scrollBy(-1)
 	}
 	return m, nil
+}
+
+// scrollBy turns the list down for a positive count of rows and up for a
+// negative one, stopping at the ends of the list.
+func (m *Model) scrollBy(rows int) {
+	m.scrollOffset = min(max(m.scrollOffset+rows, 0), m.maxScroll())
 }
 
 // View implements popup.Popup.

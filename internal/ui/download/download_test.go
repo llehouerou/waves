@@ -618,3 +618,104 @@ func TestDownload_BackspaceFromSlskdGoesToReleaseGroups(t *testing.T) {
 		t.Errorf("state = %d, want StateReleaseGroupResults", m.state)
 	}
 }
+
+// The wheel turns the list of the step shown one row at a time, as up and down
+// do, and stops at its ends. A query being typed takes nothing, and at the top
+// of the artist list the wheel stops where k would go back to the field.
+func TestDownload_WheelTurnsTheListOfTheStepShown(t *testing.T) {
+	steps := []struct {
+		name  string
+		setup func(*Model)
+		pos   func(*Model) int
+	}{
+		{
+			"artist results",
+			func(m *Model) {
+				m.state = StateArtistResults
+				m.artistResults = []musicbrainz.Artist{{Name: "Artist 1"}, {Name: "Artist 2"}}
+			},
+			func(m *Model) int { return m.artistCursor.Pos() },
+		},
+		{
+			"release groups",
+			func(m *Model) {
+				m.state = StateReleaseGroupResults
+				m.releaseGroups = []musicbrainz.ReleaseGroup{{Title: "Album 1"}, {Title: "Album 2"}}
+			},
+			func(m *Model) int { return m.releaseGroupCursor.Pos() },
+		},
+		{
+			"releases",
+			func(m *Model) {
+				m.state = StateReleaseResults
+				m.releases = []musicbrainz.Release{{Title: "Album 1"}, {Title: "Album 2"}}
+			},
+			func(m *Model) int { return m.releaseCursor.Pos() },
+		},
+		{
+			"slskd results",
+			func(m *Model) {
+				m.state = StateSlskdResults
+				m.slskdResults = []core.SlskdResult{{Username: "user1"}, {Username: "user2"}}
+			},
+			func(m *Model) int { return m.slskdCursor.Pos() },
+		},
+	}
+
+	for _, step := range steps {
+		t.Run(step.name, func(t *testing.T) {
+			h := newDownloadPopup()
+			m := getModel(t, h)
+			step.setup(m)
+
+			h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+			h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown}) // past the last
+			if got := step.pos(m); got != 1 {
+				t.Errorf("cursor = %d after two notches down on two rows, want 1", got)
+			}
+
+			h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+			h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp}) // past the first
+			if got := step.pos(m); got != 0 {
+				t.Errorf("cursor = %d after two notches up, want 0", got)
+			}
+		})
+	}
+}
+
+// The wheel at the top of the artist list stops: k there would go back to the
+// search field, and a notch of the wheel does not.
+func TestDownload_WheelStopsAtTheTopOfTheArtistList(t *testing.T) {
+	h := newDownloadPopup()
+	m := getModel(t, h)
+	m.state = StateArtistResults
+	m.artistResults = []musicbrainz.Artist{{Name: "Artist 1"}, {Name: "Artist 2"}}
+	h.ClearCommands()
+
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+
+	if m.state != StateArtistResults {
+		t.Errorf("state = %d, want the artist list: the wheel does not leave it", m.state)
+	}
+	if h.LastCommand() != nil {
+		t.Error("the wheel starts a command at the top of the artist list")
+	}
+}
+
+// A query being typed takes the wheel: the list stays where it is.
+func TestDownload_WheelWhileAQueryIsTypedTakesNothing(t *testing.T) {
+	h := newDownloadPopup()
+	m := getModel(t, h)
+	m.state = StateReleasesResults
+	m.relSearching = true
+	h.ClearCommands()
+
+	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+
+	if !m.relSearching {
+		t.Error("the wheel leaves the query being typed")
+	}
+	if h.LastCommand() != nil {
+		t.Error("the wheel starts a command while a query is typed")
+	}
+}

@@ -208,9 +208,15 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// A popup or the search covers the panels: what is under them takes nothing.
-	if m.Popups.ActivePopup() != popupctl.None || m.Input.IsSearchActive() {
-		return m, nil
+	// A popup covers the panels: what is under them takes nothing, and the wheel
+	// goes to the popup that is open, which turns what it shows.
+	if m.Popups.ActivePopup() != popupctl.None {
+		return m, m.Popups.HandleMouse(msg)
+	}
+	// The search covers the panels too: its wheel walks its matches, and
+	// nothing else takes it.
+	if m.Input.IsSearchActive() {
+		return m, m.Input.UpdateSearch(msg)
 	}
 
 	// The panel under the pointer takes the event, in its own coordinates; a

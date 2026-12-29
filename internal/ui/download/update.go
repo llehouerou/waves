@@ -30,6 +30,9 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 			return newModel, tea.Batch(cmds...)
 		}
 
+	case tea.MouseMsg:
+		return m.handleWheel(msg)
+
 	case tea.PasteMsg:
 		if m.state.IsReleasesPhase() && m.relSearching {
 			m.typeReleasesQuery(msg.Content)
@@ -103,6 +106,46 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	}
 
 	return nil, nil
+}
+
+// handleWheel turns what the popup shows one row at a time for one notch of
+// the wheel, as up and down do: the cursor of the list of the step shown. A
+// query being typed takes nothing, and at the top of the artist list the wheel
+// stops where k would go back to the field.
+func (m *Model) handleWheel(msg tea.MouseMsg) (popup.Popup, tea.Cmd) {
+	rows := popup.WheelStep(msg)
+	if rows == popup.WheelNone {
+		return m, nil
+	}
+
+	switch {
+	case m.state.IsReleasesPhase():
+		if m.relSearching {
+			return m, nil
+		}
+		cur := &m.relCursors[m.relTab]
+		n := len(m.visibleReleases())
+		m.moveCursor(cur, cur.Pos()+rows, n)
+	case m.state.IsSearchPhase():
+		if m.state == StateArtistResults {
+			n := len(m.artistResults)
+			m.moveCursor(&m.artistCursor, m.artistCursor.Pos()+rows, n)
+		}
+	case m.state.IsReleaseGroupPhase():
+		if m.state == StateReleaseGroupResults {
+			m.moveCursor(&m.releaseGroupCursor, m.releaseGroupCursor.Pos()+rows, len(m.releaseGroups))
+		}
+	case m.state.IsReleasePhase():
+		if m.state == StateReleaseResults {
+			m.moveCursor(&m.releaseCursor, m.releaseCursor.Pos()+rows, len(m.releases))
+		}
+	case m.state.IsSlskdPhase():
+		if m.state == StateSlskdResults {
+			m.moveCursor(&m.slskdCursor, m.slskdCursor.Pos()+rows, len(m.slskdResults))
+		}
+	}
+
+	return m, nil
 }
 
 // Init initializes the download view.

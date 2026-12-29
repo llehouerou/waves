@@ -393,3 +393,47 @@ func TestPresetsPopup_Reset(t *testing.T) {
 		t.Error("expected Active=false after Reset")
 	}
 }
+
+// The wheel walks the presets one at a time, as up and down do.
+func TestPresetsPopup_WheelWalksThePresets(t *testing.T) {
+	h := newTestPresetsPopup(samplePresets(), albumpreset.Settings{})
+
+	wheel(h, true)  // By Year
+	wheel(h, true)  // Recent
+	wheel(h, false) // back to By Year
+
+	h.SendEnter()
+
+	act := getPresetsAction(t, h)
+	loaded, ok := act.(PresetLoaded)
+	if !ok {
+		t.Fatalf("expected PresetLoaded, got %T", act)
+	}
+	if loaded.PresetID != 2 {
+		t.Errorf("PresetID = %d, want 2 (By Year)", loaded.PresetID)
+	}
+}
+
+// A name being typed takes the wheel: the cursor stays where it was.
+func TestPresetsPopup_WheelWhileSavingATypeNothing(t *testing.T) {
+	h := newTestPresetsPopup(samplePresets(), albumpreset.Settings{})
+
+	h.SendKey("s")
+	wheel(h, true)
+	wheel(h, true)
+	h.SendKey("esc") // back to the list
+
+	if cmd := h.LastCommand(); cmd != nil {
+		t.Errorf("the wheel starts %#v while a name is typed", testutil.ExecuteCmd(cmd))
+	}
+
+	h.SendEnter()
+	act := getPresetsAction(t, h)
+	loaded, ok := act.(PresetLoaded)
+	if !ok {
+		t.Fatalf("expected PresetLoaded, got %T", act)
+	}
+	if loaded.PresetID != 1 {
+		t.Errorf("PresetID = %d, want 1: the cursor stayed on the first preset", loaded.PresetID)
+	}
+}

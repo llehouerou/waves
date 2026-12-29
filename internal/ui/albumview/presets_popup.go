@@ -116,6 +116,15 @@ func (p *PresetsPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 		return p, nil
 	}
 
+	// The wheel walks the presets one at a time, as up and down do; a name
+	// being typed takes nothing.
+	if mouse, ok := msg.(tea.MouseMsg); ok {
+		if p.mode == PresetModeList {
+			p.walk(popup.WheelStep(mouse))
+		}
+		return p, nil
+	}
+
 	keyMsg, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return p, nil
@@ -128,16 +137,18 @@ func (p *PresetsPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return p.handleListMode(keyMsg)
 }
 
+// walk moves the cursor by rows through the presets, stopping at the ends of
+// the list: up and down and the wheel all take this step.
+func (p *PresetsPopup) walk(rows int) {
+	p.cursor = min(max(p.cursor+rows, 0), max(len(p.presets)-1, 0))
+}
+
 func (p *PresetsPopup) handleListMode(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch keymap.Canonical(msg) {
 	case keyUp, "k":
-		if p.cursor > 0 {
-			p.cursor--
-		}
+		p.walk(-1)
 	case keyDown, "j":
-		if p.cursor < len(p.presets)-1 {
-			p.cursor++
-		}
+		p.walk(1)
 	case keyEnter:
 		if len(p.presets) > 0 && p.cursor < len(p.presets) {
 			p.active = false

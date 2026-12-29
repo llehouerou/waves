@@ -27,6 +27,8 @@ func (m *Model) Update(msg tea.Msg) (uipopup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
+	case tea.MouseMsg:
+		return m.handleWheel(msg)
 	case PreparedMsg:
 		// The plan asked by Init, once: the one of a popup closed since is
 		// dropped, of the same download or not.
@@ -75,6 +77,23 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
 	return m, nil
 }
 
+// handleWheel turns what the popup shows one row at a time for one notch of the
+// wheel, as up and down do: the library source of the path preview when there
+// are several to choose from, the list of the view otherwise.
+func (m *Model) handleWheel(msg tea.MouseMsg) (uipopup.Popup, tea.Cmd) {
+	rows := uipopup.WheelStep(msg)
+	if rows == uipopup.WheelNone {
+		return m, nil
+	}
+	if m.selectsSource() {
+		n := len(m.librarySources)
+		m.selectedSource = (m.selectedSource + rows + n) % n
+		return m, nil
+	}
+	m.turn(rows)
+	return m, nil
+}
+
 func closeCmd() tea.Msg { return ActionMsg(Close{}) }
 
 // handleEscape handles the escape key - goes back or closes.
@@ -110,33 +129,53 @@ func (m *Model) planned() bool {
 	return m.plan.Release != nil
 }
 
+// selectsSource reports whether up, down and the wheel choose a library source
+// in the path preview: there are several to choose from there.
+func (m *Model) selectsSource() bool {
+	return m.state == StatePathPreview && len(m.librarySources) > 1
+}
+
 // selectSourceOrScroll moves the library source cursor of the path preview
 // by delta when there are several sources to choose from, and scrolls the
 // list of the view by key otherwise.
 func (m *Model) selectSourceOrScroll(delta int, key string) {
-	if n := len(m.librarySources); m.state == StatePathPreview && n > 1 {
+	if m.selectsSource() {
+		n := len(m.librarySources)
 		m.selectedSource = (m.selectedSource + delta + n) % n
 		return
 	}
 	m.scroll(key)
 }
 
-// scroll moves the list of the view the popup shows by key, stopping at its
-// first item and at its last page. The progress list follows the import: it
-// does not scroll by hand.
-func (m *Model) scroll(key string) {
-	var offset *int
-	switch m.state {
+// offsetOf is the offset of the list of the view the popup shows, or nil when
+// that list does not move by hand. The progress list follows the import: it has
+// no offset of its own.
+func (m *Model) offsetOf() *int {
+	switch m.state { //nolint:exhaustive // only these views have a list that moves
 	case StateTagPreview:
-		offset = &m.tagOffset
+		return &m.tagOffset
 	case StatePathPreview:
-		offset = &m.pathOffset
+		return &m.pathOffset
 	case StateComplete:
-		offset = &m.failedOffset
-	case StateImporting:
-		return
+		return &m.failedOffset
 	}
-	*offset = m.page().Scroll(key)
+	return nil
+}
+
+// scroll moves the list of the view the popup shows by key, stopping at its
+// first item and at its last page.
+func (m *Model) scroll(key string) {
+	if offset := m.offsetOf(); offset != nil {
+		*offset = m.page().Scroll(key)
+	}
+}
+
+// turn turns the list of the view the popup shows by rows of the wheel, one row
+// per notch, stopping at its first item and at its last page.
+func (m *Model) turn(rows int) {
+	if offset := m.offsetOf(); offset != nil {
+		*offset = m.page().ScrollBy(rows)
+	}
 }
 
 // handlePrepared takes the plan of the import, or why there is none.
