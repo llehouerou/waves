@@ -1,44 +1,48 @@
 package navigator
 
-// focusNode moves the cursor to the node with the given ID.
-func (m *Model[T]) focusNode(id string) {
-	for i, node := range m.currentItems {
-		if node.ID() == id {
-			m.cursor.Jump(i, len(m.currentItems), m.listHeight())
-			m.cursor.Center(len(m.currentItems), m.listHeight())
-			m.updatePreview()
-			return
-		}
+import "slices"
+
+// jumpTo moves the cursor to the first item that matches, centered, and
+// reports whether one does.
+func (m *Model[T]) jumpTo(match func(T) bool) bool {
+	i := slices.IndexFunc(m.currentItems, match)
+	if i < 0 {
+		return false
 	}
-	m.cursor.Reset()
+	m.cursor.Jump(i, len(m.currentItems), m.listHeight())
+	m.cursor.Center(len(m.currentItems), m.listHeight())
+	return true
+}
+
+// CancelOpening drops an opening still waited for, when the user acts on what
+// is shown: the latest action wins.
+func (m *Model[T]) CancelOpening() {
+	m.moving.Forget()
+}
+
+// cursorMoved follows a move of the cursor: it cancels an opening, and the
+// preview follows.
+func (m *Model[T]) cursorMoved() {
+	m.CancelOpening()
 	m.updatePreview()
 }
 
 // FocusByName selects the item with the given display name.
 // If not found, selection stays at current position.
 func (m *Model[T]) FocusByName(name string) {
-	for i, node := range m.currentItems {
-		if node.DisplayName() == name {
-			m.cursor.Jump(i, len(m.currentItems), m.listHeight())
-			m.cursor.Center(len(m.currentItems), m.listHeight())
-			m.updatePreview()
-			return
-		}
+	if m.jumpTo(func(n T) bool { return n.DisplayName() == name }) {
+		m.cursorMoved()
 	}
 }
 
 // SelectByID selects the item with the given ID in the current view.
 // Returns true if found, false otherwise. Does not navigate to other containers.
 func (m *Model[T]) SelectByID(id string) bool {
-	for i, node := range m.currentItems {
-		if node.ID() == id {
-			m.cursor.Jump(i, len(m.currentItems), m.listHeight())
-			m.cursor.Center(len(m.currentItems), m.listHeight())
-			m.updatePreview()
-			return true
-		}
+	found := m.jumpTo(func(n T) bool { return n.ID() == id })
+	if found {
+		m.cursorMoved()
 	}
-	return false
+	return found
 }
 
 // Selected returns a pointer to the currently selected item, or nil if none.

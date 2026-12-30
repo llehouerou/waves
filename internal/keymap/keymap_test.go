@@ -197,6 +197,27 @@ func TestBindingsKeysAreProducibleByBubbleTea(t *testing.T) {
 	}
 }
 
+// The long seek is on alt+arrow as well as alt+shift+arrow, whose shift does not
+// always reach the terminal.
+func TestLongSeekIsBoundToAltAlone(t *testing.T) {
+	r := NewResolver(Bindings)
+	for _, tc := range []struct {
+		key  string
+		want Action
+	}{
+		{"alt+shift+left", ActionSeekBackLong},
+		{"alt+left", ActionSeekBackLong},
+		{"alt+shift+right", ActionSeekForwardLong},
+		{"alt+right", ActionSeekForwardLong},
+		{"shift+left", ActionSeekBack},
+		{"shift+right", ActionSeekForward},
+	} {
+		if got := r.Resolve(tc.key); got != tc.want {
+			t.Errorf("Resolve(%s) = %q, want %q", tc.key, got, tc.want)
+		}
+	}
+}
+
 // D keeps only the selection in the queue and clears the completed downloads
 // in the downloads view: each view resolves it against its own context.
 func TestQueueResolverKeepsSelectedOnD(t *testing.T) {

@@ -52,6 +52,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		pending := len(nm.queueRequests)
 		nm.settleQueueRequests()
 		settled = len(nm.queueRequests) != pending
+		// Any message may have asked the Files view for a folder that is slow
+		// to answer.
+		cmd = tea.Batch(cmd, nm.Navigation.FileNav().Reads())
 	}
 	// A tick moves the player bar only, unless it found a request to settle.
 	if _, tick := msg.(TickMsg); (!tick || settled) && nm.loadingState == loadingDone {
@@ -155,6 +158,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case NotificationClearMsg:
 		m.removeNotification(msg.ID)
 		return m, nil
+
+	// A folder of the Files view slow to answer, whatever the view shown
+	case navigator.ReadMsg[navigator.FileNode]:
+		nav := m.Navigation.FileNav()
+		var cmd tea.Cmd
+		*nav, cmd = nav.Update(msg)
+		return m, cmd
 
 	// The files of the Files view, read for the queue
 	case QueueReadMsg:

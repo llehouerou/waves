@@ -15,7 +15,7 @@ pkgs.buildGoModule {
     runHook postCheck
   '';
 
-  vendorHash = "sha256-tfHsLvRJ/Wvtvo4Zx3K1Be2VirUOaBO7eYJQHGy6tIg=";
+  vendorHash = "sha256-AwRD+lNRNL2pGefhmZk/GW/uZTsU3SIHqwXeK2eQ+pY=";
 
   # Oto loads ALSA with dlopen, so the normal RPATH cleanup drops it.
   postFixup = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
