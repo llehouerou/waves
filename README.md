@@ -168,7 +168,7 @@ Each run uses a temporary home and two generated FLAC tracks. Press `F2`, select
 
 ## Controls
 
-Press `?` at any time to show the keybinding help popup.
+Press `?` at any time to show the keybinding help popup. In it, `/` filters the list by description or key, and `esc` clears the filter.
 
 The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by key position.
 
