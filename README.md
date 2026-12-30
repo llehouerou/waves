@@ -218,7 +218,7 @@ The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by k
 | `+`, `=` / `-` | Volume up/down one step: a tenth of the current level, at least 1% |
 | `M` | Toggle mute |
 | `Shift+Left/Right` | Seek -/+5 seconds |
-| `Alt+Shift+Left/Right` | Seek -/+15 seconds |
+| `Alt+Shift+Left/Right`, `Alt+Left/Right` | Seek -/+15 seconds |
 | `PgDown` / `PgUp` | Next/previous track |
 | `Home` / `End` | First/last track |
 
