@@ -3,7 +3,10 @@ package navigator
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/llehouerou/waves/internal/linkfs"
 	"github.com/llehouerou/waves/internal/tags"
@@ -29,9 +32,16 @@ func (n FileNode) IconType() IconType {
 	return IconAudio
 }
 
-// FileSource provides filesystem navigation.
+// FileSource provides filesystem navigation. It is a SlowSource: its folders
+// may be on a share.
 type FileSource struct {
 	root string
+	// ReadDir reads the entries of a folder: os.ReadDir. Tests replace it to
+	// hold a folder.
+	ReadDir func(string) ([]os.DirEntry, error)
+	// listings holds one read per folder at a time: a stuck one holds a system
+	// thread.
+	listings singleflight.Group
 }
 
 // NewFileSource creates a new filesystem source starting at the given path.
@@ -40,7 +50,7 @@ func NewFileSource(startPath string) (*FileSource, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FileSource{root: absPath}, nil
+	return &FileSource{root: absPath, ReadDir: os.ReadDir}, nil
 }
 
 func (s *FileSource) Root() FileNode {
@@ -59,7 +69,21 @@ func (s *FileSource) Children(parent FileNode) ([]FileNode, error) {
 		return nil, nil
 	}
 
-	entries, err := os.ReadDir(parent.path)
+	v, err, _ := s.listings.Do(parent.path, func() (any, error) { return s.list(parent.path) })
+	nodes, _ := v.([]FileNode)
+	// The read is shared: each caller gets a slice of its own.
+	return slices.Clone(nodes), err
+}
+
+// NameOf implements SlowSource.
+func (s *FileSource) NameOf(id string) string { return filepath.Base(id) }
+
+// ForgetListing implements SlowSource.
+func (s *FileSource) ForgetListing(node FileNode) { s.listings.Forget(node.path) }
+
+// list reads folder for Children.
+func (s *FileSource) list(folder string) ([]FileNode, error) {
+	entries, err := s.ReadDir(folder)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +99,7 @@ func (s *FileSource) Children(parent FileNode) ([]FileNode, error) {
 
 		// Only include directories and music files, a symbolic link
 		// taken for what it points to
-		path := filepath.Join(parent.path, name)
+		path := filepath.Join(folder, name)
 		kind := linkfs.KindOf(path, e)
 		if kind == linkfs.None || kind == linkfs.File && !tags.IsMusicFile(path) {
 			continue

@@ -6,6 +6,7 @@ import (
 	"github.com/llehouerou/waves/internal/keymap"
 	"github.com/llehouerou/waves/internal/ui"
 	"github.com/llehouerou/waves/internal/ui/cursor"
+	"github.com/llehouerou/waves/internal/ui/request"
 )
 
 type Model[T Node] struct {
@@ -21,6 +22,13 @@ type Model[T Node] struct {
 	height       int
 	focused      bool
 	favorites    map[int64]bool // Track IDs that are favorited
+
+	// The reads of a SlowSource that outlived listGrace (see loading.go).
+	moving     request.Pending // the move waited for
+	opening    string          // the name of what the move opens
+	refreshing bool            // the last move asked is a Refresh
+	previewing request.Pending // the preview waited for
+	reads      []tea.Cmd       // the commands not handed out by Reads yet
 }
 
 func New[T Node](source Source[T]) (Model[T], error) {
@@ -29,7 +37,9 @@ func New[T Node](source Source[T]) (Model[T], error) {
 		cursor: cursor.New(ui.ScrollMargin),
 	}
 
-	if err := m.moveTo(source.Root()); err != nil {
+	// Not through move: a root that cannot be listed fails the start, which
+	// waits for it on the loading screen, not in Update.
+	if _, err := m.land(listDest(source, source.Root(), nil)); err != nil {
 		return Model[T]{}, err
 	}
 
@@ -62,54 +72,62 @@ func (m Model[T]) IsFavorite(trackID int64) bool {
 // NavigateTo navigates to the given node ID (for files, navigates to parent and selects).
 // It returns false for an ID that names no node, and the error of a lookup
 // that failed or of a listing of the container to go to that failed: the
-// navigator does not move then.
+// navigator does not move then. A SlowSource that has not answered yet returns
+// true: the navigator moves when it does, or says then what failed.
 func (m *Model[T]) NavigateTo(id string) (bool, error) {
-	node, ok, err := m.source.NodeFromID(id)
-	if err != nil || !ok {
-		return false, err
-	}
-
-	if node.IsContainer() {
-		// Navigate into the directory
-		if err := m.moveTo(node); err != nil {
-			return false, err
+	source := m.source
+	return m.goTo(id, func() listing[T] {
+		node, ok, err := source.NodeFromID(id)
+		if err != nil || !ok {
+			return listing[T]{err: err}
 		}
-		return true, nil
-	}
+		if node.IsContainer() {
+			return listDest(source, node, nil)
+		}
 
-	// Navigate to parent directory and select the file
-	parent := m.source.Parent(node)
-	if parent == nil {
-		return false, nil
-	}
-	if err := m.moveTo(*parent); err != nil {
-		return false, err
-	}
-	m.FocusByName(node.DisplayName())
-	return true, nil
+		// Navigate to parent directory and select the file
+		parent := source.Parent(node)
+		if parent == nil {
+			return listing[T]{}
+		}
+		l := listDest(source, *parent, nil)
+		name := node.DisplayName()
+		l.on = func(n T) bool { return n.DisplayName() == name }
+		return l
+	})
 }
 
 // FocusByID navigates to the parent of the node and focuses on it. It
 // returns false for an ID that names no node, and the error of a lookup that
 // failed or of a listing of the parent that failed: the navigator does not
-// move then.
+// move then. A SlowSource that has not answered yet returns true, as for
+// NavigateTo.
 func (m *Model[T]) FocusByID(id string) (bool, error) {
-	node, ok, err := m.source.NodeFromID(id)
-	if err != nil || !ok {
-		return false, err
-	}
+	source := m.source
+	return m.goTo(id, func() listing[T] {
+		node, ok, err := source.NodeFromID(id)
+		if err != nil || !ok {
+			return listing[T]{err: err}
+		}
+		parent := source.Parent(node)
+		if parent == nil {
+			return listing[T]{}
+		}
+		l := listDest(source, *parent, nil)
+		l.on = func(n T) bool { return n.ID() == id }
+		return l
+	})
+}
 
-	parent := m.source.Parent(node)
-	if parent == nil {
-		return false, nil
+// goTo moves to what fn looks up under id. It reports whether the navigator
+// has moved or waits to.
+func (m *Model[T]) goTo(id string, fn func() listing[T]) (bool, error) {
+	name := ""
+	if slow, ok := m.source.(SlowSource[T]); ok {
+		name = slow.NameOf(id)
 	}
-
-	if err := m.moveTo(*parent); err != nil {
-		return false, err
-	}
-	m.focusNode(id)
-
-	return true, nil
+	moved, err := m.move(name, false, fn)
+	return moved || m.moving.Waiting(), err
 }
 
 // CurrentPath returns the display path of the current folder.
@@ -147,6 +165,17 @@ func (m Model[T]) Update(msg tea.Msg) (Model[T], tea.Cmd) {
 	var err error
 
 	switch msg := msg.(type) {
+	case ReadMsg[T]:
+		switch {
+		case m.moving.Take(msg.request):
+			navChanged, err = m.land(msg.listing)
+			if m.refreshing {
+				err = nil // not told, as for a Refresh that answers at once
+			}
+		case m.previewing.Take(msg.request) && msg.listing.err == nil:
+			m.previewItems = msg.listing.items
+		}
+
 	case tea.WindowSizeMsg:
 		firstSize := m.height == 0
 		m.width = msg.Width
@@ -181,7 +210,7 @@ func (m *Model[T]) handleMouse(msg tea.MouseMsg) (bool, error) {
 	if mouse.Button == tea.MouseWheelUp {
 		if m.cursor.Pos() > 0 {
 			m.cursor.Move(-1, len(m.currentItems), m.listHeight())
-			m.updatePreview()
+			m.cursorMoved()
 			return true, nil
 		}
 		return false, nil
@@ -190,7 +219,7 @@ func (m *Model[T]) handleMouse(msg tea.MouseMsg) (bool, error) {
 	if mouse.Button == tea.MouseWheelDown {
 		if m.cursor.Pos() < len(m.currentItems)-1 {
 			m.cursor.Move(1, len(m.currentItems), m.listHeight())
-			m.updatePreview()
+			m.cursorMoved()
 			return true, nil
 		}
 		return false, nil
@@ -221,7 +250,7 @@ func (m *Model[T]) handleKey(key string) (bool, error) {
 	oldPos := m.cursor.Pos()
 	if m.cursor.HandleKey(key, len(m.currentItems), m.listHeight()) {
 		if m.cursor.Pos() != oldPos {
-			m.updatePreview()
+			m.cursorMoved()
 			return true, nil
 		}
 		return false, nil
@@ -248,10 +277,16 @@ func (m *Model[T]) enterSelected() (bool, error) {
 	if !selected.IsContainer() {
 		return false, nil
 	}
-	if err := m.moveTo(selected); err != nil {
-		return false, err
+	source := m.source
+	// A slow folder is not listed twice: the parent of the one entered is the
+	// folder shown, unless a refresh waited for says what is shown may be gone.
+	var parent []T
+	_, slow := source.(SlowSource[T])
+	stale := m.refreshing && m.moving.Waiting()
+	if slow && !stale {
+		parent = m.currentItems
 	}
-	return true, nil
+	return m.move(selected.DisplayName(), false, func() listing[T] { return listDest(source, selected, parent) })
 }
 
 // goToParent moves to the parent of the current container, its cursor on the
@@ -262,12 +297,12 @@ func (m *Model[T]) goToParent() (bool, error) {
 	if parent == nil {
 		return false, nil
 	}
-	prevID := m.current.ID()
-	if err := m.moveTo(*parent); err != nil {
-		return false, err
-	}
-	m.focusNode(prevID)
-	return true, nil
+	source, dest, prevID := m.source, *parent, m.current.ID()
+	return m.move(dest.DisplayName(), false, func() listing[T] {
+		l := listDest(source, dest, nil)
+		l.on = func(n T) bool { return n.ID() == prevID }
+		return l
+	})
 }
 
 // listHeight returns the available height for the list, 0 when the panel has

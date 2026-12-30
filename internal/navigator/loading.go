@@ -1,74 +1,151 @@
 package navigator
 
-// moveTo makes dest the current container, its cursor on the first item. It
-// lists dest first: when that fails, it returns the error and changes
-// nothing, so the navigator is only ever in a container it could list.
-func (m *Model[T]) moveTo(dest T) error {
-	items, err := m.source.Children(dest)
-	if err != nil {
-		return err
-	}
-	m.current = dest
-	m.currentItems = items
-	m.cursor.Reset()
-	m.updateParent()
-	m.updatePreview()
-	return nil
+import (
+	"slices"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/llehouerou/waves/internal/ui/request"
+)
+
+// listGrace is how long a read of a SlowSource is waited for before it is left
+// to run: too short to be noticed, long enough for a disk that answers.
+const listGrace = 20 * time.Millisecond
+
+// listing is what a read brought back: the destination of a move with its items
+// and its parent's, or the items of a preview.
+type listing[T Node] struct {
+	found  bool // the move has a destination
+	dest   T
+	items  []T
+	parent []T
+	on     func(T) bool // the node the cursor goes to; nil for the first one
+	err    error
 }
 
-// refresh reloads the current directory contents and updates parent/preview.
-func (m *Model[T]) refresh() error {
-	var err error
-	m.currentItems, err = m.source.Children(m.current)
-	if err != nil {
-		return err
-	}
-
-	m.cursor.ClampToBounds(len(m.currentItems))
-
-	m.updateParent()
-	m.updatePreview()
-	return nil
+// ReadMsg is the answer of a read that outlived listGrace: hand it to Update.
+type ReadMsg[T Node] struct {
+	request request.ID
+	listing listing[T]
 }
 
-// updateParent loads the parent directory items and finds the cursor position.
-func (m *Model[T]) updateParent() {
-	parent := m.source.Parent(m.current)
+// read returns what fn, a read of the source, brings. A SlowSource is waited
+// for listGrace at most: then ok is false, pending waits for the answer and
+// the command that brings it is kept for Reads. fn runs in a goroutine then:
+// it must not touch m.
+func (m *Model[T]) read(pending *request.Pending, fn func() listing[T]) (l listing[T], ok bool) {
+	if _, slow := m.source.(SlowSource[T]); !slow {
+		return fn(), true
+	}
+	answer := make(chan listing[T], 1)
+	go func() { answer <- fn() }()
+	// The one wait Update allows itself: too short to be noticed, and a folder
+	// that answers within it shows at once, with no "Loading…" flashing.
+	select {
+	case l = <-answer:
+		return l, true
+	case <-time.After(listGrace):
+	}
+	m.reads = append(m.reads, pending.Ask(func(id request.ID) tea.Cmd {
+		return func() tea.Msg { return ReadMsg[T]{request: id, listing: <-answer} }
+	}))
+	return l, false
+}
+
+// Reads returns the commands that wait for the reads left running since the
+// last call: the caller runs them and hands their ReadMsg to Update.
+func (m *Model[T]) Reads() tea.Cmd {
+	reads := m.reads
+	m.reads = nil
+	return tea.Batch(reads...)
+}
+
+// listDest reads dest for a move, and its parent's items unless given.
+func listDest[T Node](source Source[T], dest T, parent []T) listing[T] {
+	items, err := source.Children(dest)
+	if err != nil {
+		return listing[T]{items: items, err: err}
+	}
 	if parent == nil {
-		m.parentItems = nil
-		m.parentCursor = -1
-		return
+		parent = listParent(source, dest)
 	}
+	return listing[T]{found: true, dest: dest, items: items, parent: parent}
+}
 
-	items, err := m.source.Children(*parent)
+// listParent returns the items of the parent of node, for the left column:
+// none at the root, and none when the parent cannot be listed.
+func listParent[T Node](source Source[T], node T) []T {
+	parent := source.Parent(node)
+	if parent == nil {
+		return nil
+	}
+	items, err := source.Children(*parent)
 	if err != nil {
-		m.parentItems = nil
-		m.parentCursor = -1
-		return
+		return nil
 	}
+	return items
+}
 
-	m.parentItems = items
-	m.parentCursor = -1
+// move lands on what fn reads, at once or when a slow source answers: until
+// then the navigator stays where it is and its header says it opens name. The
+// latest move asked wins. It reports whether the navigator has moved, and the
+// error of a read that answered at once and failed: it stays then.
+func (m *Model[T]) move(name string, refresh bool, fn func() listing[T]) (bool, error) {
+	m.moving.Forget()
+	m.refreshing = refresh
+	l, ok := m.read(&m.moving, fn)
+	if !ok {
+		m.opening = name
+		return false, nil
+	}
+	return m.land(l)
+}
 
-	// Find the index of current in parent's children
-	currentID := m.current.ID()
-	for i, item := range items {
-		if item.ID() == currentID {
-			m.parentCursor = i
-			break
+// land applies the listing of a move.
+func (m *Model[T]) land(l listing[T]) (bool, error) {
+	if m.refreshing {
+		m.currentItems = l.items // a refresh that failed empties the list
+	}
+	if l.err != nil || !l.found {
+		return false, l.err
+	}
+	m.current = l.dest
+	m.currentItems = l.items
+	if m.refreshing {
+		m.cursor.ClampToBounds(len(m.currentItems))
+	} else {
+		m.cursor.Reset()
+		if l.on != nil {
+			m.jumpTo(l.on)
 		}
 	}
+	m.parentItems = l.parent
+	currentID := m.current.ID()
+	m.parentCursor = slices.IndexFunc(l.parent, func(n T) bool { return n.ID() == currentID })
+	m.updatePreview()
+	return true, nil
 }
 
 // Refresh reloads the current directory contents.
 func (m *Model[T]) Refresh() {
-	_ = m.refresh()
+	source, current := m.source, m.current
+	if slow, ok := source.(SlowSource[T]); ok {
+		// A read of current still running may predate what is refreshed for,
+		// and what is previewed may be what was deleted.
+		slow.ForgetListing(current)
+		m.previewItems = nil
+		m.previewing.Forget()
+	}
+	// A listing that fails is not told.
+	_, _ = m.move(current.DisplayName(), true, func() listing[T] { return listDest(source, current, nil) })
 }
 
 // updatePreview loads the preview content for the selected item.
 func (m *Model[T]) updatePreview() {
 	m.previewItems = nil
 	m.previewLines = nil
+	m.previewing.Forget()
 
 	if len(m.currentItems) == 0 || m.cursor.Pos() >= len(m.currentItems) {
 		return
@@ -94,11 +171,14 @@ func (m *Model[T]) updatePreview() {
 
 	// Default: show children for containers
 	if selected.IsContainer() {
-		items, err := m.source.Children(selected)
-		if err != nil {
-			return
+		source := m.source
+		l, ok := m.read(&m.previewing, func() listing[T] {
+			items, err := source.Children(selected)
+			return listing[T]{items: items, err: err}
+		})
+		if ok && l.err == nil {
+			m.previewItems = l.items
 		}
-		m.previewItems = items
 	}
 }
 

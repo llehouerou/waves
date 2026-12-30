@@ -22,6 +22,10 @@ func (m *Model) handleFileBrowserKeys(key string) handler.Result {
 		return handler.NotHandled
 	}
 
+	// The view must not change under the confirmation: a folder opening late
+	// could be the one deleted.
+	m.Navigation.FileNav().CancelOpening()
+
 	// Build confirmation message
 	itemType := "file"
 	if selected.IsContainer() {
