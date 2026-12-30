@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -301,5 +303,192 @@ func TestHelpBindings_QueueShowsKeepOnlySelected(t *testing.T) {
 	}
 	if fields := strings.Fields(line); fields[0] != "D" {
 		t.Errorf("keep only selected line = %q, want key D", line)
+	}
+}
+
+// Filter tests
+
+// Typing narrows the list to the bindings whose description matches, and the
+// bindings that do not match leave the view.
+func TestHelpBindings_TypingNarrowsTheList(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("quit")
+
+	view := testutil.StripANSI(h.View())
+	if !testutil.ContainsLine(view, "Quit application") {
+		t.Errorf("view after typing quit has no Quit application:\n%s", view)
+	}
+	if testutil.ContainsLine(view, "Toggle queue panel") {
+		t.Errorf("view after typing quit keeps Toggle queue panel:\n%s", view)
+	}
+}
+
+// The keys of a binding are matched too, not only its description.
+func TestHelpBindings_TypingMatchesTheKeysOfABinding(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("ctrl")
+
+	view := testutil.StripANSI(h.View())
+	if !testutil.ContainsLine(view, "Undo") {
+		t.Errorf("view after typing ctrl has no Undo:\n%s", view)
+	}
+	if testutil.ContainsLine(view, "Toggle queue panel") {
+		t.Errorf("view after typing ctrl keeps Toggle queue panel:\n%s", view)
+	}
+}
+
+// Backspace erases the last character typed, and an empty query shows the whole
+// list again.
+func TestHelpBindings_BackspaceWidensTheListBack(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("quit")
+	if testutil.ContainsLine(testutil.StripANSI(h.View()), "Toggle queue panel") {
+		t.Error("the list is narrowed while quit is typed")
+	}
+
+	for range len("quit") {
+		h.SendKey("backspace")
+	}
+	view := testutil.StripANSI(h.View())
+	if !testutil.ContainsLine(view, "Toggle queue panel") {
+		t.Errorf("view after erasing quit has no Toggle queue panel:\n%s", view)
+	}
+}
+
+// Nothing matching leaves the list empty, and the popup says so.
+func TestHelpBindings_TypingThatMatchesNothingSaysSo(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("zzzzqq")
+
+	if err := h.AssertViewContains("No matches"); err != "" {
+		t.Error(err)
+	}
+}
+
+// A paste narrows the list as typed text does.
+func TestHelpBindings_PasteNarrowsTheList(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendMsg(tea.PasteMsg{Content: "quit"})
+
+	view := testutil.StripANSI(h.View())
+	if !testutil.ContainsLine(view, "Quit application") {
+		t.Errorf("view after pasting quit has no Quit application:\n%s", view)
+	}
+}
+
+// Typing starts the list at its top again.
+func TestHelpBindings_TypingStartsTheListAtItsTop(t *testing.T) {
+	h := newTestHelpPopup([]string{"global", "playback", "navigator"})
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+
+	for range 3 {
+		h.SendDown()
+	}
+	if m.scrollOffset == 0 {
+		t.Skip("could not scroll down, skipping the reset test")
+	}
+
+	h.SendKey("quit")
+
+	if m.scrollOffset != 0 {
+		t.Errorf("scroll offset = %d after typing, want 0", m.scrollOffset)
+	}
+}
+
+// j and k still turn the narrowed list.
+func TestHelpBindings_ScrollWorksWhileTheListIsNarrowed(t *testing.T) {
+	h := newTestHelpPopup([]string{"global", "playback", "navigator"})
+	m, ok := h.Popup().(*Model)
+	if !ok {
+		t.Fatal("expected *Model")
+	}
+
+	h.SendKey("e") // narrows the list, and leaves it long enough to turn
+	before := m.scrollOffset
+	h.SendKey("j")
+	if m.scrollOffset <= before {
+		t.Errorf("scroll offset = %d after j on the narrowed list, want more than %d", m.scrollOffset, before)
+	}
+	afterDown := m.scrollOffset
+
+	h.SendKey("k")
+	if m.scrollOffset >= afterDown {
+		t.Errorf("scroll offset = %d after k, want less than %d", m.scrollOffset, afterDown)
+	}
+}
+
+// Escape closes the popup while a query is typed.
+func TestHelpBindings_EscapeClosesWhileTyping(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("quit")
+	h.SendEscape()
+
+	assertClosed(t, h)
+}
+
+// Setting new contexts clears what was typed and shows the whole list again.
+func TestHelpBindings_SetContextsClearsTheQuery(t *testing.T) {
+	m := New()
+	m.SetContexts([]string{"global", "playback"}, nil)
+	m.SetSize(80, 100)
+	h := testutil.NewPopupHarness(&m)
+
+	h.SendKey("quit")
+	m.SetContexts([]string{"global"}, nil)
+
+	view := testutil.StripANSI(h.View())
+	if !testutil.ContainsLine(view, "Toggle queue panel") {
+		t.Errorf("view after SetContexts has no Toggle queue panel:\n%s", view)
+	}
+}
+
+// The query is shown at the right of the title line, on the same line as Help.
+func TestHelpBindings_ViewShowsTheQueryBesideTheTitle(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("quit")
+
+	line := testutil.FindLine(testutil.StripANSI(h.View()), "Help")
+	if line == "" {
+		t.Fatal("no title line in the view")
+	}
+	if !strings.Contains(line, "> quit") {
+		t.Errorf("title line = %q, want it to show > quit", line)
+	}
+}
+
+// A long query is cut to ten characters, the newest kept and the older ones cut.
+func TestHelpBindings_ViewCutsALongQueryToTenCharacters(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("abcdefghijk")
+
+	line := testutil.FindLine(testutil.StripANSI(h.View()), "Help")
+	if line == "" {
+		t.Fatal("no title line in the view")
+	}
+	if !strings.Contains(line, "> \u2026cdefghijk") {
+		t.Errorf("title line = %q, want it to show > \u2026cdefghijk", line)
+	}
+	if strings.Contains(line, "abc") {
+		t.Errorf("title line = %q, want the older characters cut away", line)
+	}
+}
+
+// The footer tells that typing narrows the list.
+func TestHelpBindings_ViewHintsTheFilter(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	if err := h.AssertViewContains("type filters"); err != "" {
+		t.Error(err)
 	}
 }

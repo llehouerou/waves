@@ -51,6 +51,7 @@ type Model struct {
 	ui.Base
 	bindings     []keymap.Binding
 	contexts     []string
+	filter       filter
 	scrollOffset int
 }
 
@@ -74,6 +75,7 @@ func (m *Model) SetContexts(contexts []string, inactive []keymap.Action) {
 			}
 		}
 	}
+	m.filter = newFilter(m.bindings)
 	m.scrollOffset = 0
 }
 
@@ -82,28 +84,51 @@ func (m *Model) Init() tea.Cmd {
 	return nil
 }
 
-// Update implements popup.Popup.
+// Update implements popup.Popup. Anything typed narrows the list to the
+// bindings that match it, and backspace erases the last character typed.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
-	keyMsg, ok := msg.(tea.KeyPressMsg)
-	if !ok {
+	switch msg := msg.(type) {
+	case tea.PasteMsg:
+		m.typeText(msg.Content)
 		return m, nil
-	}
 
-	key := keymap.Canonical(keyMsg)
-	switch key {
-	case "?", "esc", "q":
-		return m, func() tea.Msg { return ActionMsg(Close{}) }
-	case "j", "down":
-		maxScroll := m.maxScroll()
-		if m.scrollOffset < maxScroll {
-			m.scrollOffset++
-		}
-	case "k", "up":
-		if m.scrollOffset > 0 {
-			m.scrollOffset--
+	case tea.KeyPressMsg:
+		key := keymap.Canonical(msg)
+		switch key {
+		case "?", "esc", "q":
+			return m, func() tea.Msg { return ActionMsg(Close{}) }
+		case "j", "down":
+			maxScroll := m.maxScroll()
+			if m.scrollOffset < maxScroll {
+				m.scrollOffset++
+			}
+		case "k", "up":
+			if m.scrollOffset > 0 {
+				m.scrollOffset--
+			}
+		case "backspace":
+			if m.filter.backspace() {
+				m.resetScroll()
+			}
+		default:
+			if m.filter.add(msg.Text) {
+				m.resetScroll()
+			}
 		}
 	}
 	return m, nil
+}
+
+// typeText narrows the list by what is typed, from the top of the list.
+func (m *Model) typeText(s string) {
+	if m.filter.add(s) {
+		m.resetScroll()
+	}
+}
+
+// resetScroll puts the list back at its top, where a new query starts.
+func (m *Model) resetScroll() {
+	m.scrollOffset = 0
 }
 
 // View implements popup.Popup.
@@ -149,11 +174,10 @@ func (m *Model) render() string {
 	}
 
 	// Build content with title and footer
-	titleStyle := styles.T().S().Title
 	footerStyle := styles.T().S().Subtle
 
 	var result strings.Builder
-	result.WriteString(titleStyle.Render("Help"))
+	result.WriteString(m.buildTitle(maxWidth))
 	result.WriteString("\n\n")
 	result.WriteString(strings.Join(visibleLines, "\n"))
 	result.WriteString("\n\n")
@@ -162,7 +186,25 @@ func (m *Model) render() string {
 	return result.String()
 }
 
+// buildTitle is the title line: "Help" on the left and, on the same line at
+// the right of the content, what has been typed to narrow the list.
+func (m Model) buildTitle(width int) string {
+	title := styles.T().S().Title.Render("Help")
+	query := m.filter.shown()
+	if query == "" {
+		return title
+	}
+	shown := styles.T().S().Subtle.Render("> " + query)
+	gap := max(width-lipgloss.Width(title)-lipgloss.Width(shown), 1)
+	return title + render.EmptyLine(gap) + shown
+}
+
 func (m Model) buildContent() string {
+	bindings := m.filter.matches(m.bindings)
+	if len(bindings) == 0 {
+		return styles.T().S().Subtle.Render("No matches")
+	}
+
 	var sb strings.Builder
 
 	t := styles.T()
@@ -172,7 +214,7 @@ func (m Model) buildContent() string {
 
 	// Find max key width for alignment
 	maxKeyWidth := 0
-	for _, b := range m.bindings {
+	for _, b := range bindings {
 		keyStr := formatKeys(b.Keys)
 		if len(keyStr) > maxKeyWidth {
 			maxKeyWidth = len(keyStr)
@@ -180,7 +222,7 @@ func (m Model) buildContent() string {
 	}
 
 	currentContext := ""
-	for _, b := range m.bindings {
+	for _, b := range bindings {
 		// Add category header when context changes
 		if b.Context != currentContext {
 			if currentContext != "" {
@@ -209,14 +251,11 @@ func (m Model) buildContent() string {
 }
 
 func (m Model) buildFooter() string {
-	totalLines := m.totalLines()
-	visibleHeight := m.visibleHeight()
-
-	if totalLines <= visibleHeight {
-		return "?/esc close"
+	hints := []string{"type filters", "?/esc close"}
+	if m.totalLines() > m.visibleHeight() {
+		hints = append([]string{"j/k scroll"}, hints...)
 	}
-
-	return "j/k scroll · ?/esc close"
+	return strings.Join(hints, " · ")
 }
 
 func (m Model) visibleHeight() int {
