@@ -1,9 +1,9 @@
-// Package request is how a popup tells the answers to its own requests from
-// the others. A popup sends each request through a Pending: the request gets
-// an ID no other request of the process has, its answer carries the ID, and
-// the popup takes the answer only if it still waits for that request, once.
-// Any other answer, the one of a popup closed since or of a request made
-// before, is dropped.
+// Package request is how a popup, or the navigator, tells the answers it waits
+// for from the others. Each request is sent through a Pending: it gets an ID no
+// other request of the process has, its answer carries the ID, and the asker
+// takes the answer only if it still waits for that request, once. Any other
+// answer, the one of a popup closed since or of a request made before, is
+// dropped.
 package request
 
 import (

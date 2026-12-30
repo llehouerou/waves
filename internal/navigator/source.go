@@ -35,6 +35,21 @@ type PreviewProviderWithWidth interface {
 	PreviewLinesWithWidth(width int) []string
 }
 
+// SlowSource is an optional interface of a Source whose reads (Children and
+// NodeFromID) may take long, a folder of a network share say. The navigator
+// waits listGrace for one, then goes on and shows its answer when it comes:
+// these reads run off the event loop, several at once. The reads of any other
+// source are waited for.
+type SlowSource[T Node] interface {
+	// NameOf returns the name of the node id from the ID alone: what the
+	// header shows as being opened while the node is looked up.
+	NameOf(id string) string
+
+	// ForgetListing makes the next Children of node a new read: one still
+	// running may predate a change of its contents.
+	ForgetListing(node T)
+}
+
 // TrackIDProvider is an optional interface for nodes that represent library tracks.
 // Nodes implementing this can have their track ID extracted for favorites display.
 type TrackIDProvider interface {

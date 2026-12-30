@@ -173,7 +173,7 @@ internal/
     ├── export/         # Export popup (targets, new target on a device or a folder), over the core
     ├── lyrics/         # Lyrics popup, following playback, over the core
     ├── mbworkflow/     # MusicBrainz requests as Bubble Tea commands
-    ├── request/        # Requests of the popups: an ID per request, the answer waited for
+    ├── request/        # Requests of the popups and navigator: an ID per request, the answer waited for
     ├── popup/          # Generic popup container
     ├── fit/            # A popup's view fitted to its box: lines that give way, a list that scrolls
     ├── confirm/        # Confirmation dialogs
@@ -274,7 +274,8 @@ When adding new `tea.Cmd` functions that return messages to popups/components:
 A popup sends each request through the shared mechanism, `request.Pending`
 (`internal/ui/request`): its result message carries the `request.ID` the request was
 asked with, and the popup takes it only with `Take`, dropping any answer it does not wait
-for (one asked before, by a popup closed since, or delivered again). Such a request is
+for (one asked before, by a popup closed since, or delivered again). The navigator takes
+the answers of its slow reads the same way. Such a request of a popup is
 not a `xxxCmd`: it is a builder with no suffix that returns `func(request.ID) tea.Cmd`,
 named for what it asks (`loadTargets`, `mbworkflow.ReleaseDetails`), and the popup sends
 it with `Pending.Ask`:
@@ -314,5 +315,7 @@ message of the UI packages with an `Err error` field and no `request.ID`.
 ### Anti-Patterns
 
 - Mutating state in `View()` or commands
-- Blocking I/O in `Update()` or `View()`
+- Blocking I/O in `Update()` or `View()`. One exception: the navigator waits 20 ms in
+  `Update()` for the read of a `navigator.SlowSource` (the Files view) before leaving it to
+  run; the root `Update` runs what `Reads()` then returns
 - Components directly mutating shared state without emitting messages

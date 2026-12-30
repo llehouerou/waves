@@ -10,6 +10,7 @@ import (
 
 	"github.com/llehouerou/waves/internal/app/navctl"
 	"github.com/llehouerou/waves/internal/errmsg"
+	"github.com/llehouerou/waves/internal/navigator"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
 
@@ -54,8 +55,31 @@ func showFiles(t *testing.T, m Model, folder, selected string) Model {
 	m.Navigation.SetFileNav(nav)
 	m.Navigation.SetViewMode(navctl.ViewFileBrowser)
 	m.SetFocus(navctl.FocusNavigator)
-	m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	m, cmd := updateModel(t, m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	return deliverReads(t, m, cmd)
+}
+
+// deliverReads hands m what the reads of the Files view bring: those cmd
+// waits for, and those the navigator still keeps. A test that waits for them
+// does not depend on the disk answering within the navigator's grace.
+func deliverReads(t *testing.T, m Model, cmd tea.Cmd) Model {
+	t.Helper()
+	msgs, _ := drain(t, tea.Batch(cmd, m.Navigation.FileNav().Reads()))
+	for _, msg := range msgs {
+		if read, ok := msg.(navigator.ReadMsg[navigator.FileNode]); ok {
+			var next tea.Cmd
+			m, next = updateModel(t, m, read)
+			m = deliverReads(t, m, next)
+		}
+	}
 	return m
+}
+
+// focusFile puts the cursor of the Files view on the entry name.
+func focusFile(t *testing.T, m Model, name string) Model {
+	t.Helper()
+	m.Navigation.FileNav().FocusByName(name)
+	return deliverReads(t, m, nil)
 }
 
 // assertStayedIn checks that the Files view is still in folder, on selected,
