@@ -51,8 +51,8 @@ type Model struct {
 	ui.Base
 	bindings     []keymap.Binding
 	contexts     []string
-	filter       filter
-	matched      []keymap.Binding
+	filtering    bool // from / to esc: whatever types goes to the query
+	query        string
 	scrollOffset int
 }
 
@@ -76,9 +76,7 @@ func (m *Model) SetContexts(contexts []string, inactive []keymap.Action) {
 			}
 		}
 	}
-	m.filter = newFilter(m.bindings)
-	m.refresh()
-	m.scrollOffset = 0
+	m.filtering, m.query, m.scrollOffset = false, "", 0
 }
 
 // Init implements popup.Popup.
@@ -86,77 +84,67 @@ func (m *Model) Init() tea.Cmd {
 	return nil
 }
 
-// Update implements popup.Popup. Anything typed narrows the list to the
-// bindings that match it, and backspace erases the last character typed. Once
-// something is typed every key types: j and k no longer turn the list, and q no
-// longer closes it. Escape and ? close always.
+// Update implements popup.Popup.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
-		m.typeText(msg.Content)
-		return m, nil
+		if m.filtering {
+			m.setQuery(m.query + ui.Printable(msg.Content))
+		}
 
 	case tea.KeyPressMsg:
-		key := keymap.Canonical(msg)
-		if key == "?" || key == "esc" || (key == "q" && !m.searching()) {
+		if m.filtering && msg.Text != "" {
+			m.setQuery(m.query + ui.Printable(msg.Text))
+			return m, nil
+		}
+		switch keymap.Canonical(msg) {
+		case "up", "k":
+			m.scroll(-1)
+		case "down", "j":
+			m.scroll(1)
+		case "pgup":
+			m.scroll(-m.visibleHeight())
+		case "pgdown":
+			m.scroll(m.visibleHeight())
+		case "/":
+			m.filtering = true
+		case "backspace":
+			if q := []rune(m.query); len(q) > 0 {
+				m.setQuery(string(q[:len(q)-1]))
+			}
+		case "esc":
+			if m.filtering {
+				m.filtering = false
+				m.setQuery("")
+				return m, nil
+			}
+			fallthrough
+		case "q", "?":
 			return m, func() tea.Msg { return ActionMsg(Close{}) }
-		}
-		if key == "backspace" {
-			m.erase()
-			return m, nil
-		}
-		if m.searching() {
-			m.typeText(msg.Text)
-			return m, nil
-		}
-		switch key {
-		case "j", "down":
-			maxScroll := m.maxScroll()
-			if m.scrollOffset < maxScroll {
-				m.scrollOffset++
-			}
-		case "k", "up":
-			if m.scrollOffset > 0 {
-				m.scrollOffset--
-			}
-		default:
-			m.typeText(msg.Text)
 		}
 	}
 	return m, nil
 }
 
-// searching reports whether something is typed: every key types then, and the
-// list is turned only while nothing is.
-func (m Model) searching() bool {
-	return m.filter.query != ""
-}
-
-// typeText narrows the list by what is typed, from the top of the list.
-func (m *Model) typeText(s string) {
-	if m.filter.add(s) {
-		m.resetScroll()
-		m.refresh()
+// setQuery changes the query, which puts the list back at its top.
+func (m *Model) setQuery(query string) {
+	if query != m.query {
+		m.query, m.scrollOffset = query, 0
 	}
 }
 
-// erase removes the last character typed, and puts the list back at its top.
-func (m *Model) erase() {
-	if m.filter.backspace() {
-		m.resetScroll()
-		m.refresh()
-	}
+func (m *Model) scroll(rows int) {
+	m.scrollOffset = min(max(m.scrollOffset+rows, 0), m.maxScroll())
 }
 
-// refresh recomputes what the query keeps, so the view only renders it and no
-// key press searches the list twice.
-func (m *Model) refresh() {
-	m.matched = m.filter.matches(m.bindings)
-}
-
-// resetScroll puts the list back at its top, where a new query starts.
-func (m *Model) resetScroll() {
-	m.scrollOffset = 0
+// matching returns the bindings that hold every word of the query, whatever the
+// case, in their description or their keys as shown.
+func (m Model) matching() []keymap.Binding {
+	words := strings.Fields(strings.ToLower(m.query))
+	return slices.DeleteFunc(slices.Clone(m.bindings), func(b keymap.Binding) bool {
+		text := strings.ToLower(formatKeys(b.Keys) + " " + b.Description)
+		return slices.ContainsFunc(words, func(word string) bool { return !strings.Contains(text, word) })
+	})
 }
 
 // View implements popup.Popup.
@@ -170,65 +158,47 @@ func (m *Model) render() string {
 		return ""
 	}
 
-	content := m.buildContent()
-	lines := strings.Split(content, "\n")
+	// The box is sized by the full list, so that filtering does not move it.
+	full := m.buildContent(m.bindings)
+	rows := min(lipgloss.Height(full), m.visibleHeight())
+	footer := "/ filter · ?/esc close"
+	if lipgloss.Height(full) > rows {
+		footer = "j/k scroll · " + footer
+	}
+	width := min(max(lipgloss.Width(full), lipgloss.Width(footer)), m.maxWidth())
 
-	// Calculate max width from ALL lines (not just visible) for consistent popup width
-	maxWidth := 0
-	for _, line := range lines {
-		if w := lipgloss.Width(line); w > maxWidth {
-			maxWidth = w
+	lines := strings.Split(m.buildContent(m.matching()), "\n")
+	query := "" // the blank line under the title, while there is no filter
+	if m.filtering {
+		query = styles.T().S().Base.Render("> " + render.CutLeft(m.query, width-3) + "█")
+		footer = "esc clear"
+		if len(lines) > rows {
+			footer = "↑/↓ scroll · " + footer
 		}
 	}
 
-	// Calculate visible area
-	visibleHeight := m.visibleHeight()
-	if visibleHeight <= 0 {
-		visibleHeight = len(lines)
-	}
-
-	// Apply scroll offset
-	startLine := m.scrollOffset
-	endLine := min(startLine+visibleHeight, len(lines))
-	startLine = min(startLine, len(lines))
-
-	visibleLines := lines[startLine:endLine]
-
-	// Pad visible lines to max width for consistent popup sizing
-	for i, line := range visibleLines {
-		if w := lipgloss.Width(line); w < maxWidth {
-			visibleLines[i] = line + render.EmptyLine(maxWidth-w)
+	visible := make([]string, rows)
+	for i := range visible {
+		if j := m.scrollOffset + i; j < len(lines) {
+			visible[i] = lines[j]
 		}
+		visible[i] += render.EmptyLine(width - lipgloss.Width(visible[i]))
 	}
 
-	// Build content with title and footer
-	footerStyle := styles.T().S().Subtle
-
-	var result strings.Builder
-	result.WriteString(m.buildTitle(maxWidth))
-	result.WriteString("\n\n")
-	result.WriteString(strings.Join(visibleLines, "\n"))
-	result.WriteString("\n\n")
-	result.WriteString(footerStyle.Render(m.buildFooter()))
-
-	return result.String()
+	return strings.Join([]string{
+		styles.T().S().Title.Render("Help"),
+		query,
+		strings.Join(visible, "\n"),
+		"",
+		styles.T().S().Subtle.Render(render.CutLeft(footer, width)),
+	}, "\n")
 }
 
-// buildTitle is the title line: "Help" on the left and, on the same line at
-// the right of the content, what has been typed to narrow the list.
-func (m Model) buildTitle(width int) string {
-	title := styles.T().S().Title.Render("Help")
-	query := m.filter.shown()
-	if query == "" {
-		return title
-	}
-	shown := styles.T().S().Subtle.Render("> " + query)
-	gap := max(width-lipgloss.Width(title)-lipgloss.Width(shown), 1)
-	return title + render.EmptyLine(gap) + shown
-}
+// maxWidth is how wide a line can be on this screen.
+func (m Model) maxWidth() int { return popup.TextWidth(m.Width() - 4) }
 
-func (m Model) buildContent() string {
-	bindings := m.matched
+// buildContent lists bindings, its long lines wrapped on a narrow screen.
+func (m Model) buildContent(bindings []keymap.Binding) string {
 	if len(bindings) == 0 {
 		return styles.T().S().Subtle.Render("No matches")
 	}
@@ -242,7 +212,7 @@ func (m Model) buildContent() string {
 
 	// Find max key width for alignment
 	maxKeyWidth := 0
-	for _, b := range bindings {
+	for _, b := range m.bindings {
 		keyStr := formatKeys(b.Keys)
 		if len(keyStr) > maxKeyWidth {
 			maxKeyWidth = len(keyStr)
@@ -262,7 +232,7 @@ func (m Model) buildContent() string {
 			}
 			sb.WriteString(headerStyle.Render(label))
 			sb.WriteString("\n")
-			sb.WriteString(render.Separator(maxKeyWidth + 15))
+			sb.WriteString(render.Separator(min(maxKeyWidth+15, m.maxWidth())))
 			sb.WriteString("\n")
 			currentContext = b.Context
 		}
@@ -275,18 +245,7 @@ func (m Model) buildContent() string {
 		sb.WriteString("\n")
 	}
 
-	return strings.TrimSuffix(sb.String(), "\n")
-}
-
-func (m Model) buildFooter() string {
-	hints := []string{"type filters", "?/esc close"}
-	switch {
-	case m.searching():
-		hints = []string{"backspace erases", "?/esc close"}
-	case m.totalLines() > m.visibleHeight():
-		hints = append([]string{"j/k scroll"}, hints...)
-	}
-	return strings.Join(hints, " · ")
+	return lipgloss.Wrap(strings.TrimSuffix(sb.String(), "\n"), m.maxWidth(), "")
 }
 
 func (m Model) visibleHeight() int {
@@ -294,18 +253,8 @@ func (m Model) visibleHeight() int {
 	return max(m.Height()-10, 5)
 }
 
-func (m Model) totalLines() int {
-	content := m.buildContent()
-	return strings.Count(content, "\n") + 1
-}
-
 func (m Model) maxScroll() int {
-	total := m.totalLines()
-	visible := m.visibleHeight()
-	if total <= visible {
-		return 0
-	}
-	return total - visible
+	return max(lipgloss.Height(m.buildContent(m.matching()))-m.visibleHeight(), 0)
 }
 
 // formatKeys formats key bindings for display, replacing "space" with "[space]".
