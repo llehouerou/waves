@@ -59,7 +59,7 @@ type asked struct{ read, delay tea.Msg }
 // ask presses key on the entry name of the Files view.
 func ask(t *testing.T, m Model, name, key string) (Model, asked) {
 	t.Helper()
-	m.Navigation.FileNav().FocusByName(name)
+	m = focusFile(t, m, name)
 	m.SetFocus(navctl.FocusNavigator)
 	m, cmd := updateModel(t, m, keyMsg(key))
 	if cmd == nil {
@@ -67,15 +67,20 @@ func ask(t *testing.T, m Model, name, key string) (Model, asked) {
 	}
 	// The read is the first command of each batch: the delay, a tick the test
 	// would wait out, is made from the request's ID instead.
+	// What is batched beside that batch is what the Files view asked for.
+	var reads []tea.Cmd
 	msg := cmd()
 	for batch, ok := msg.(tea.BatchMsg); ok; batch, ok = msg.(tea.BatchMsg) {
 		msg = batch[0]()
+		if _, nested := msg.(tea.BatchMsg); nested {
+			reads = append(reads, batch[1:]...)
+		}
 	}
 	read, ok := msg.(QueueReadMsg)
 	if !ok {
 		t.Fatalf("%s on %s asked for no read: %#v", key, name, msg)
 	}
-	return m, asked{read: read, delay: readingDelayMsg{id: read.ID}}
+	return deliverReads(t, m, tea.Batch(reads...)), asked{read: read, delay: readingDelayMsg{id: read.ID}}
 }
 
 func land(t *testing.T, m Model, msg tea.Msg) Model {
@@ -508,7 +513,7 @@ func heldRead(t *testing.T) (m Model, result func() tea.Msg) {
 		t.Fatalf("mkfifo: %v", err)
 	}
 	m = newReadingModel(t, dir)
-	m.Navigation.FileNav().FocusByName("a")
+	m = focusFile(t, m, "a")
 
 	type updated struct {
 		m   tea.Model
