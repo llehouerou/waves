@@ -218,9 +218,17 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// A popup or the search covers the panels: what is under them takes nothing.
+	// A popup or the search covers the panels: what is under them takes nothing,
+	// and a notch of the wheel is one arrow press in what covers them.
 	if m.Popups.ActivePopup() != popupctl.None || m.Input.IsSearchActive() {
-		return m, nil
+		arrow, ok := wheelArrow(msg)
+		if !ok {
+			return m, nil
+		}
+		if handled, cmd := m.Popups.HandleWheel(arrow); handled {
+			return m, cmd
+		}
+		return m, m.Input.UpdateSearch(arrow)
 	}
 
 	// The panel under the pointer takes the event, in its own coordinates; a
@@ -241,6 +249,19 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	return m.handleNavigatorMouse(msg)
+}
+
+// wheelArrow returns the arrow press a notch of the vertical wheel stands for.
+func wheelArrow(msg tea.MouseMsg) (tea.KeyPressMsg, bool) {
+	if wheel, ok := msg.(tea.MouseWheelMsg); ok {
+		switch wheel.Button { //nolint:exhaustive // the horizontal wheel stands for none
+		case tea.MouseWheelUp:
+			return tea.KeyPressMsg{Code: tea.KeyUp}, true
+		case tea.MouseWheelDown:
+			return tea.KeyPressMsg{Code: tea.KeyDown}, true
+		}
+	}
+	return tea.KeyPressMsg{}, false
 }
 
 // panelAt returns the panel drawn at the screen cell p and its top-left cell,

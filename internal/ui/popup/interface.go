@@ -23,3 +23,9 @@ type Popup interface {
 type Growing interface {
 	SetMaxHeight(height int)
 }
+
+// Wheeled is a popup that does not take a notch of the mouse wheel as a press
+// of the up or down arrow: it is handed the arrow, and does its own with it.
+type Wheeled interface {
+	Wheel(arrow tea.KeyPressMsg) tea.Cmd
+}

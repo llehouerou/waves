@@ -496,3 +496,24 @@ func makeSampleLines(count int) []core.LyricsLine {
 type testError string
 
 func (e testError) Error() string { return string(e) }
+
+// There is nothing to scroll while the lyrics load: a scroll key, or a notch of
+// the wheel given as one, must leave them following playback once they come.
+func TestLyrics_ScrollKeysWhileLoadingLeaveTheAutoScrollOn(t *testing.T) {
+	m := New(&coreLyrics{lyrics: &core.TrackLyrics{Lines: makeSampleLines(50)}})
+	m.SetSize(80, 40)
+	h := testutil.NewPopupHarness(m)
+	fetch := m.SetTrack(testTrackPath, "Low", "Canada", "Trust", 0)
+
+	for _, key := range []string{"j", "down", "k", "up", "g", "G"} {
+		h.SendKey(key)
+	}
+
+	if h.LastCommand() != nil {
+		t.Error("a scroll key is passed on while the lyrics load")
+	}
+	h.ExecuteAndSend(fetch)
+	if !m.autoScroll {
+		t.Error("a scroll key pressed while loading turned the auto-scroll off")
+	}
+}

@@ -110,6 +110,13 @@ func (m *Model) planned() bool {
 	return m.plan.Release != nil
 }
 
+// Wheel implements uipopup.Wheeled: the wheel scrolls the list of the view and
+// never picks the library source, as the arrows of the path preview do.
+func (m *Model) Wheel(arrow tea.KeyPressMsg) tea.Cmd {
+	m.scroll(keymap.Canonical(arrow))
+	return nil
+}
+
 // selectSourceOrScroll moves the library source cursor of the path preview
 // by delta when there are several sources to choose from, and scrolls the
 // list of the view by key otherwise.

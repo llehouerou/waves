@@ -52,7 +52,7 @@ It runs on Linux, with builds for macOS and Windows: see [Platforms](#platforms)
 - **Export**: Copy music from the library or the queue to a removable device or a folder
 - **Media Keys**: MPRIS support for media keys and desktop widgets (Linux, FreeBSD)
 - **Desktop Notifications**: Optional notifications for track changes and finished imports (Linux, FreeBSD)
-- **Mouse Support**: Click to navigate, select tracks, and control playback
+- **Mouse Support**: Click to navigate, select tracks, and control playback; scroll lists and popups with the wheel
 - **State Persistence**: Queue and navigation saved between sessions
 
 ## Platforms

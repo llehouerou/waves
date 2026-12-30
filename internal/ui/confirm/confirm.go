@@ -106,6 +106,10 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return m.handleYesNoKey(keyMsg)
 }
 
+// Wheel implements popup.Wheeled: the wheel never moves a confirmation, so that
+// Enter does what it did before the notch.
+func (m *Model) Wheel(tea.KeyPressMsg) tea.Cmd { return nil }
+
 func (m *Model) handleMultiOptionKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch keymap.Canonical(msg) {
 	case "up", "k":
