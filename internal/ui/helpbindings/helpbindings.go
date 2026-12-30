@@ -52,6 +52,7 @@ type Model struct {
 	bindings     []keymap.Binding
 	contexts     []string
 	filter       filter
+	matched      []keymap.Binding
 	scrollOffset int
 }
 
@@ -76,6 +77,7 @@ func (m *Model) SetContexts(contexts []string, inactive []keymap.Action) {
 		}
 	}
 	m.filter = newFilter(m.bindings)
+	m.refresh()
 	m.scrollOffset = 0
 }
 
@@ -100,9 +102,7 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 			return m, func() tea.Msg { return ActionMsg(Close{}) }
 		}
 		if key == "backspace" {
-			if m.filter.backspace() {
-				m.resetScroll()
-			}
+			m.erase()
 			return m, nil
 		}
 		if m.searching() {
@@ -136,7 +136,22 @@ func (m Model) searching() bool {
 func (m *Model) typeText(s string) {
 	if m.filter.add(s) {
 		m.resetScroll()
+		m.refresh()
 	}
+}
+
+// erase removes the last character typed, and puts the list back at its top.
+func (m *Model) erase() {
+	if m.filter.backspace() {
+		m.resetScroll()
+		m.refresh()
+	}
+}
+
+// refresh recomputes what the query keeps, so the view only renders it and no
+// key press searches the list twice.
+func (m *Model) refresh() {
+	m.matched = m.filter.matches(m.bindings)
 }
 
 // resetScroll puts the list back at its top, where a new query starts.
@@ -213,7 +228,7 @@ func (m Model) buildTitle(width int) string {
 }
 
 func (m Model) buildContent() string {
-	bindings := m.filter.matches(m.bindings)
+	bindings := m.matched
 	if len(bindings) == 0 {
 		return styles.T().S().Subtle.Render("No matches")
 	}
