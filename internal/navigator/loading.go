@@ -129,9 +129,12 @@ func (m *Model[T]) setParent(items []T) {
 func (m *Model[T]) Refresh() {
 	source, current := m.source, m.current
 	if slow, ok := source.(SlowSource[T]); ok {
-		// A read of current still running may predate what is refreshed for,
-		// and what is previewed may be what was deleted.
+		// A read still running may predate what is refreshed for, and what is
+		// previewed may be what was deleted.
 		slow.ForgetListing(current)
+		if selected := m.Selected(); selected != nil {
+			slow.ForgetListing(*selected)
+		}
 		m.previewItems = nil
 		m.previewing.Forget()
 	}
@@ -149,11 +152,10 @@ func (m *Model[T]) refreshed(l listing[T]) {
 		return
 	}
 	m.currentItems = l.items
-	if l.err != nil {
-		return
+	if l.err == nil {
+		m.cursor.ClampToBounds(len(m.currentItems))
+		m.setParent(l.parent)
 	}
-	m.cursor.ClampToBounds(len(m.currentItems))
-	m.setParent(l.parent)
 	m.updatePreview()
 }
 

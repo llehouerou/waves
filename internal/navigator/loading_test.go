@@ -504,8 +504,8 @@ func TestModel_ASlowRefreshKeepsTheCursorAndDropsWhatIsGone(t *testing.T) {
 
 		p.assertOn("folder1", "subfile")
 		p.assertItems("subfile")
-		if !slices.Equal(p.src.forgotten, []string{"folder1"}) {
-			t.Errorf("listings forgotten = %v, want folder1: a read running may predate the delete", p.src.forgotten)
+		if !slices.Equal(p.src.forgotten, []string{"folder1", "subfolder"}) {
+			t.Errorf("listings forgotten = %v, want folder1 and subfolder: a read running may predate the delete", p.src.forgotten)
 		}
 	})
 }
@@ -634,10 +634,15 @@ func TestModel_ASlowRefreshThatFailsEmptiesTheListSilently(t *testing.T) {
 		release := p.holdListing("root")
 		p.move(p.nav.Refresh)
 		p.src.unlistable = map[string]error{"root": errors.New("the share is gone")}
+		p.press("j")
+		p.press("k") // previews folder1
+		p.assertPreview("subfolder", "subfile")
+		p.actions = nil
 
 		release()
 
 		p.assertItems()
+		p.assertPreview()
 		if len(p.actions) != 0 {
 			t.Errorf("actions = %v, want none", p.actions)
 		}
