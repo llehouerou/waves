@@ -85,7 +85,9 @@ func (m *Model) Init() tea.Cmd {
 }
 
 // Update implements popup.Popup. Anything typed narrows the list to the
-// bindings that match it, and backspace erases the last character typed.
+// bindings that match it, and backspace erases the last character typed. Once
+// something is typed every key types: j and k no longer turn the list, and q no
+// longer closes it. Escape and ? close always.
 func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
@@ -94,9 +96,20 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 
 	case tea.KeyPressMsg:
 		key := keymap.Canonical(msg)
-		switch key {
-		case "?", "esc", "q":
+		if key == "?" || key == "esc" || (key == "q" && !m.searching()) {
 			return m, func() tea.Msg { return ActionMsg(Close{}) }
+		}
+		if key == "backspace" {
+			if m.filter.backspace() {
+				m.resetScroll()
+			}
+			return m, nil
+		}
+		if m.searching() {
+			m.typeText(msg.Text)
+			return m, nil
+		}
+		switch key {
 		case "j", "down":
 			maxScroll := m.maxScroll()
 			if m.scrollOffset < maxScroll {
@@ -106,17 +119,17 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 			if m.scrollOffset > 0 {
 				m.scrollOffset--
 			}
-		case "backspace":
-			if m.filter.backspace() {
-				m.resetScroll()
-			}
 		default:
-			if m.filter.add(msg.Text) {
-				m.resetScroll()
-			}
+			m.typeText(msg.Text)
 		}
 	}
 	return m, nil
+}
+
+// searching reports whether something is typed: every key types then, and the
+// list is turned only while nothing is.
+func (m Model) searching() bool {
+	return m.filter.query != ""
 }
 
 // typeText narrows the list by what is typed, from the top of the list.
@@ -252,7 +265,10 @@ func (m Model) buildContent() string {
 
 func (m Model) buildFooter() string {
 	hints := []string{"type filters", "?/esc close"}
-	if m.totalLines() > m.visibleHeight() {
+	switch {
+	case m.searching():
+		hints = []string{"backspace erases", "?/esc close"}
+	case m.totalLines() > m.visibleHeight():
 		hints = append([]string{"j/k scroll"}, hints...)
 	}
 	return strings.Join(hints, " · ")

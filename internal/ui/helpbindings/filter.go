@@ -9,9 +9,9 @@ import (
 	"github.com/llehouerou/waves/internal/ui/search"
 )
 
-// maxQueryShown is how many characters of the query the title line shows, the
-// newest ones: a long query never widens the box past them.
-const maxQueryShown = 10
+// maxQueryTail is how many characters of the query the title line shows after
+// its ellipsis: a long query never widens the box past them.
+const maxQueryTail = 9
 
 // filter narrows the list by what has been typed, with the matching the search
 // popup uses (internal/ui/search): fuzzy, word by word, best first. The list
@@ -61,14 +61,14 @@ func (f *filter) backspace() bool {
 	return true
 }
 
-// shown is the query as the title line shows it: its last maxQueryShown
+// shown is the query as the title line shows it: its last maxQueryTail
 // characters, with "…" in front when older ones are cut away.
 func (f filter) shown() string {
 	runes := []rune(f.query)
-	if len(runes) <= maxQueryShown {
+	if len(runes) <= maxQueryTail+1 {
 		return f.query
 	}
-	return "…" + string(runes[len(runes)-maxQueryShown+1:])
+	return "…" + string(runes[len(runes)-maxQueryTail:])
 }
 
 // matches returns the bindings the query keeps, in the order the list has them:

@@ -423,7 +423,7 @@ func TestHelpBindings_TypingStartsTheListAtItsTop(t *testing.T) {
 		h.SendDown()
 	}
 	if m.scrollOffset == 0 {
-		t.Skip("could not scroll down, skipping the reset test")
+		t.Fatal("the list did not turn down, so the reset cannot be seen")
 	}
 
 	h.SendKey("quit")
@@ -433,36 +433,69 @@ func TestHelpBindings_TypingStartsTheListAtItsTop(t *testing.T) {
 	}
 }
 
-// j and k still turn the narrowed list.
-func TestHelpBindings_ScrollWorksWhileTheListIsNarrowed(t *testing.T) {
+// j and k turn the list while nothing is typed, and type once something is.
+func TestHelpBindings_JAndKTurnTheListOnlyWhileNothingIsTyped(t *testing.T) {
 	h := newTestHelpPopup([]string{"global", "playback", "navigator", "library", "albumview", "queue", "playlist"})
 	m, ok := h.Popup().(*Model)
 	if !ok {
 		t.Fatal("expected *Model")
 	}
 
-	h.SendKey("ctrl") // narrows the list, and leaves it long enough to turn
 	before := m.scrollOffset
 	h.SendKey("j")
 	if m.scrollOffset <= before {
-		t.Errorf("scroll offset = %d after j on the narrowed list, want more than %d", m.scrollOffset, before)
+		t.Errorf("scroll offset = %d after j, want more than %d", m.scrollOffset, before)
 	}
-	afterDown := m.scrollOffset
+	turned := m.scrollOffset
 
 	h.SendKey("k")
-	if m.scrollOffset >= afterDown {
-		t.Errorf("scroll offset = %d after k, want less than %d", m.scrollOffset, afterDown)
+	if m.scrollOffset >= turned {
+		t.Errorf("scroll offset = %d after k, want less than %d", m.scrollOffset, turned)
+	}
+
+	h.SendKey("ctrl") // typing starts, and the keys type from then on
+	typed := m.scrollOffset
+	h.SendKey("j")
+	if m.scrollOffset != typed {
+		t.Errorf("scroll offset = %d after j while typing, want it to stay %d", m.scrollOffset, typed)
+	}
+	line := testutil.FindLine(testutil.StripANSI(h.View()), "Help")
+	if !strings.Contains(line, "> ctrlj") {
+		t.Errorf("title line = %q, want it to show > ctrlj", line)
 	}
 }
 
-// Escape closes the popup while a query is typed.
-func TestHelpBindings_EscapeClosesWhileTyping(t *testing.T) {
+// q types once something is typed, so it no longer closes the popup.
+func TestHelpBindings_TypingTakesQFromTheClose(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("u") // typing starts, and q types from then on
+	h.SendKey("q")
+
+	if cmd := h.LastCommand(); cmd != nil {
+		t.Error("typing q while searching closes the popup, want it to stay open")
+	}
+	line := testutil.FindLine(testutil.StripANSI(h.View()), "Help")
+	if !strings.Contains(line, "> uq") {
+		t.Errorf("title line = %q, want it to show > uq", line)
+	}
+}
+
+// Escape and ? close the popup while a query is typed.
+func TestHelpBindings_ExitKeysCloseWhileTyping(t *testing.T) {
 	h := newTestHelpPopup([]string{"global"})
 
 	h.SendKey("quit")
 	h.SendEscape()
 
 	assertClosed(t, h)
+
+	h2 := newTestHelpPopup([]string{"global"})
+
+	h2.SendKey("quit")
+	h2.SendKey("?")
+
+	assertClosed(t, h2)
 }
 
 // Setting new contexts clears what was typed and shows the whole list again.
@@ -519,6 +552,21 @@ func TestHelpBindings_ViewHintsTheFilter(t *testing.T) {
 	h := newTestHelpPopup([]string{"global"})
 
 	if err := h.AssertViewContains("type filters"); err != "" {
+		t.Error(err)
+	}
+}
+
+// While something is typed the footer tells that backspace erases, and drops
+// the hints of the keys that no longer work.
+func TestHelpBindings_ViewHintsTheErasingWhileTyping(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("quit")
+
+	if err := h.AssertViewContains("backspace erases"); err != "" {
+		t.Error(err)
+	}
+	if err := h.AssertViewNotContains("type filters"); err != "" {
 		t.Error(err)
 	}
 }
