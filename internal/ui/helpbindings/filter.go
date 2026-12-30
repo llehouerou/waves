@@ -13,23 +13,31 @@ import (
 // newest ones: a long query never widens the box past them.
 const maxQueryShown = 10
 
-// filter narrows the bindings by what has been typed, with the matching the
-// search popup uses (internal/ui/search): fuzzy, word by word, best first. The
-// list keeps its own order, so the categories stay where they are.
+// filter narrows the list by what has been typed, with the matching the search
+// popup uses (internal/ui/search): fuzzy, word by word, best first. The list
+// keeps its own order, so the categories stay where they are.
+//
+// A query of one character is matched against the keys alone, so a key is found
+// at once and no description gets in the way.
 type filter struct {
-	items   []search.Item
-	matcher *search.TrigramMatcher
-	query   string
+	matcher    *search.TrigramMatcher
+	keyMatcher *search.TrigramMatcher
+	query      string
 }
 
-// newFilter builds the matcher over bindings.
+// newFilter builds the matchers over bindings: one over the descriptions and the
+// keys, the other over the keys alone.
 func newFilter(bindings []keymap.Binding) filter {
-	f := filter{items: make([]search.Item, len(bindings))}
+	items := make([]search.Item, len(bindings))
+	keys := make([]search.Item, len(bindings))
 	for i, b := range bindings {
-		f.items[i] = bindingItem{binding: b}
+		items[i] = bindingItem{binding: b}
+		keys[i] = bindingItem{binding: b, keysOnly: true}
 	}
-	f.matcher = search.NewTrigramMatcher(f.items)
-	return f
+	return filter{
+		matcher:    search.NewTrigramMatcher(items),
+		keyMatcher: search.NewTrigramMatcher(keys),
+	}
 }
 
 // add adds what a key press or a paste types to the query, and reports whether
@@ -64,12 +72,17 @@ func (f filter) shown() string {
 }
 
 // matches returns the bindings the query keeps, in the order the list has them:
-// all of them while nothing is typed.
+// all of them while nothing is typed. One character is matched against the keys
+// alone; anything longer against the descriptions and the keys.
 func (f *filter) matches(bindings []keymap.Binding) []keymap.Binding {
 	if f.query == "" {
 		return bindings
 	}
-	found := f.matcher.Search(f.query)
+	matcher := f.matcher
+	if utf8.RuneCountInString(f.query) == 1 {
+		matcher = f.keyMatcher
+	}
+	found := matcher.Search(f.query)
 	kept := make([]bool, len(bindings))
 	for _, match := range found {
 		kept[match.Index] = true
@@ -83,12 +96,18 @@ func (f *filter) matches(bindings []keymap.Binding) []keymap.Binding {
 	return out
 }
 
-// bindingItem is a binding as the matcher sees it: its description and its keys
-// to match against.
-type bindingItem struct{ binding keymap.Binding }
+// bindingItem is a binding as the matcher sees it. keysOnly matches it against
+// its keys alone, for a query of one character.
+type bindingItem struct {
+	binding  keymap.Binding
+	keysOnly bool
+}
 
 // FilterValue returns what the query is matched against.
 func (i bindingItem) FilterValue() string {
+	if i.keysOnly {
+		return formatKeys(i.binding.Keys)
+	}
 	return i.binding.Description + " " + formatKeys(i.binding.Keys)
 }
 

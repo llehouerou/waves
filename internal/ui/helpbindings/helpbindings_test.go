@@ -358,6 +358,36 @@ func TestHelpBindings_BackspaceWidensTheListBack(t *testing.T) {
 	}
 }
 
+// One character is matched against the keys alone: no key of the global context
+// has a v, so nothing is left although descriptions do.
+func TestHelpBindings_SingleCharacterMatchesKeysOnly(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("v")
+
+	view := testutil.StripANSI(h.View())
+	if !testutil.ContainsLine(view, "No matches") {
+		t.Errorf("view after typing v:\n%s\nwant no match on the keys alone", view)
+	}
+}
+
+// One character finds the key it is on, whatever its description says.
+func TestHelpBindings_SingleCharacterFindsTheKeyItIsOn(t *testing.T) {
+	h := newTestHelpPopup([]string{"global"})
+
+	h.SendKey("y")
+
+	view := testutil.StripANSI(h.View())
+	for _, want := range []string{"Redo", "Show lyrics"} {
+		if !testutil.ContainsLine(view, want) {
+			t.Errorf("view after typing y has no %s:\n%s", want, view)
+		}
+	}
+	if testutil.ContainsLine(view, "Quit application") {
+		t.Errorf("view after typing y keeps Quit application:\n%s", view)
+	}
+}
+
 // Nothing matching leaves the list empty, and the popup says so.
 func TestHelpBindings_TypingThatMatchesNothingSaysSo(t *testing.T) {
 	h := newTestHelpPopup([]string{"global"})
@@ -405,13 +435,13 @@ func TestHelpBindings_TypingStartsTheListAtItsTop(t *testing.T) {
 
 // j and k still turn the narrowed list.
 func TestHelpBindings_ScrollWorksWhileTheListIsNarrowed(t *testing.T) {
-	h := newTestHelpPopup([]string{"global", "playback", "navigator"})
+	h := newTestHelpPopup([]string{"global", "playback", "navigator", "library", "albumview", "queue", "playlist"})
 	m, ok := h.Popup().(*Model)
 	if !ok {
 		t.Fatal("expected *Model")
 	}
 
-	h.SendKey("e") // narrows the list, and leaves it long enough to turn
+	h.SendKey("ctrl") // narrows the list, and leaves it long enough to turn
 	before := m.scrollOffset
 	h.SendKey("j")
 	if m.scrollOffset <= before {
