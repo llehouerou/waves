@@ -130,6 +130,16 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return m, nil
 }
 
+// Wheel implements popup.Wheeled: the wheel walks the list only, so that it
+// does not clear the error of the path typed, as any key does.
+func (m *Model) Wheel(arrow tea.KeyPressMsg) tea.Cmd {
+	if m.mode != modeList {
+		return nil
+	}
+	_, cmd := m.updateList(arrow)
+	return cmd
+}
+
 func (m *Model) updateList(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	switch keymap.Canonical(msg) {
 	case keyEsc:

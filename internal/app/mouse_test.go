@@ -12,6 +12,8 @@ import (
 	"github.com/llehouerou/waves/internal/ui/librarybrowser"
 	"github.com/llehouerou/waves/internal/ui/playerbar"
 	"github.com/llehouerou/waves/internal/ui/queuepanel"
+	"github.com/llehouerou/waves/internal/ui/search"
+	"github.com/llehouerou/waves/internal/ui/testutil"
 )
 
 // cellOf returns the screen cell where text is drawn, the last time it is,
@@ -169,5 +171,81 @@ func TestClick_UnderAPopupDoesNothing(t *testing.T) {
 
 	if !m.Navigation.IsNavigatorFocused() {
 		t.Error("a click under the help popup focuses the queue")
+	}
+}
+
+// The wheel turns what the help popup shows, filtered or not, and leaves the
+// panels under it where they are. Nothing else of the mouse does anything.
+func TestWheel_ScrollsTheOpenHelpPopup(t *testing.T) {
+	m := playing(t, newSeededTestModel(t), playerbar.ModeCompact)
+	m.Layout.ShowQueue()
+	m.SetFocus(navctl.FocusNavigator)
+	m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: 140, Height: 24})
+	m, _ = updateModel(t, m, keyMsg("?"))
+
+	turn := func(button tea.MouseButton) {
+		for range 3 {
+			m, _ = updateModel(t, m, tea.MouseWheelMsg{X: 70, Y: 12, Button: button})
+		}
+	}
+	for _, list := range []struct {
+		name string
+		keys []string // typed in the help before the wheel turns
+	}{{"the whole list", nil}, {"filtered", []string{"/", "e"}}} {
+		for _, key := range list.keys {
+			m, _ = updateModel(t, m, keyMsg(key))
+		}
+		opened := screen(m)
+
+		turn(tea.MouseWheelDown)
+		if screen(m) == opened {
+			t.Errorf("%s: three notches down do not turn the help", list.name)
+		}
+		turn(tea.MouseWheelUp)
+		if got := screen(m); got != opened {
+			t.Errorf("%s: three notches up do not bring the help back:\n%s\nwant:\n%s", list.name, got, opened)
+		}
+	}
+
+	turn(tea.MouseWheelDown)
+	scrolled := screen(m)
+	for _, msg := range []tea.MouseMsg{
+		tea.MouseClickMsg{X: 70, Y: 12, Button: tea.MouseLeft},
+		tea.MouseMotionMsg{X: 70, Y: 12},
+		tea.MouseWheelMsg{X: 70, Y: 12, Button: tea.MouseWheelLeft},
+		tea.MouseWheelMsg{X: 70, Y: 12, Button: tea.MouseWheelRight},
+	} {
+		m, _ = updateModel(t, m, msg)
+		if got := screen(m); got != scrolled {
+			t.Errorf("%#v turns the help:\n%s\nwant:\n%s", msg, got, scrolled)
+		}
+	}
+	if !m.Navigation.IsNavigatorFocused() {
+		t.Error("the mouse moves the focus under the popup")
+	}
+}
+
+// searchItem is a search result of a name, for a test of the search overlay.
+type searchItem string
+
+func (s searchItem) FilterValue() string { return string(s) }
+
+func (s searchItem) DisplayText() string { return string(s) }
+
+// The wheel walks the search results while the search is open.
+func TestWheel_WalksTheSearchResults(t *testing.T) {
+	m := newSeededTestModel(t)
+	m, _ = updateModel(t, m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.Input.StartLocalSearch([]search.Item{searchItem("Album Artist"), searchItem("Other Artist")})
+
+	// The search marks the result its cursor is on with "> ".
+	for _, step := range []struct {
+		button tea.MouseButton
+		want   string
+	}{{tea.MouseWheelDown, "Other Artist"}, {tea.MouseWheelUp, "Album Artist"}} {
+		m, _ = updateModel(t, m, tea.MouseWheelMsg{X: 60, Y: 10, Button: step.button})
+		if view := testutil.StripANSI(m.Input.SearchView()); !testutil.ContainsLine(view, "> "+step.want) {
+			t.Errorf("the wheel marks no %q:\n%s", step.want, view)
+		}
 	}
 }

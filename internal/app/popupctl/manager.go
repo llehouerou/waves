@@ -417,6 +417,19 @@ func (p *Manager) HandlePaste(msg tea.PasteMsg) (bool, tea.Cmd) {
 	return true, cmd
 }
 
+// HandleWheel hands a notch of the mouse wheel to the active popup as the up or
+// down arrow it stands for, unless it is popup.Wheeled. The error popup, which
+// any key dismisses, takes nothing. Returns (handled, cmd) like HandleKey.
+func (p *Manager) HandleWheel(arrow tea.KeyPressMsg) (bool, tea.Cmd) {
+	if p.errorMsg != "" {
+		return true, nil
+	}
+	if w, ok := p.popups[p.ActivePopup()].(popup.Wheeled); ok {
+		return true, w.Wheel(arrow)
+	}
+	return p.HandleKey(arrow)
+}
+
 // --- Rendering ---
 
 // RenderOverlay renders active popup(s) on top of the base view.

@@ -142,25 +142,16 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	case "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
 	case "j", "down":
-		m.autoScroll = false
-		maxScroll := m.maxScroll()
-		if m.scrollOffset < maxScroll {
-			m.scrollOffset++
-		}
+		m.scrollTo(m.scrollOffset + 1)
 		return m, nil
 	case "k", "up":
-		m.autoScroll = false
-		if m.scrollOffset > 0 {
-			m.scrollOffset--
-		}
+		m.scrollTo(m.scrollOffset - 1)
 		return m, nil
 	case "g":
-		m.autoScroll = false
-		m.scrollOffset = 0
+		m.scrollTo(0)
 		return m, nil
 	case "G":
-		m.autoScroll = false
-		m.scrollOffset = m.maxScroll()
+		m.scrollTo(m.maxScroll())
 		return m, nil
 	case "c":
 		// Re-enable auto-scroll and center on current line
@@ -171,6 +162,16 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 		// Pass unhandled keys to main handler for playback controls
 		return m, func() tea.Msg { return ActionMsg(Passthrough{Key: msg}) }
 	}
+}
+
+// scrollTo scrolls by hand, off the auto-scroll. There is nothing to scroll
+// until the lyrics are there, and they must then follow playback.
+func (m *Model) scrollTo(offset int) {
+	if m.state != StateLoaded {
+		return
+	}
+	m.autoScroll = false
+	m.scrollOffset = max(0, min(offset, m.maxScroll()))
 }
 
 // handleFetched takes the lyrics of the track shown, once: those of a track

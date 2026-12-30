@@ -77,6 +77,18 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+// Wheel implements popup.Wheeled. In the artist step, down leaves the search
+// field for the list and up on its first artist comes back: the wheel does
+// neither.
+func (m *Model) Wheel(arrow tea.KeyPressMsg) tea.Cmd {
+	atTop := m.state == StateArtistResults && arrow.Code == tea.KeyUp && m.artistCursor.Pos() == 0
+	if m.state == StateSearch || atTop {
+		return nil
+	}
+	_, cmd := m.Update(arrow)
+	return cmd
+}
+
 // handleKey processes keyboard input and routes to phase-specific handlers.
 func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	// Esc always closes the popup, except while typing a releases search
