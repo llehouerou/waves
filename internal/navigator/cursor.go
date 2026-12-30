@@ -15,11 +15,9 @@ func (m *Model[T]) jumpTo(match func(T) bool) bool {
 }
 
 // CancelOpening drops an opening still waited for, when the user acts on what
-// is shown: the latest action wins. A refresh is no opening and stays.
+// is shown: the latest action wins.
 func (m *Model[T]) CancelOpening() {
-	if !m.refreshing {
-		m.moving.Forget()
-	}
+	m.moving.Forget()
 }
 
 // cursorMoved follows a move of the cursor: it cancels an opening, and the

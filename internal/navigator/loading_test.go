@@ -115,7 +115,9 @@ func (p *program) hold(held map[string]chan struct{}, id string) (release func()
 	p.src.mu.Unlock()
 	return func() {
 		p.src.mu.Lock()
-		delete(held, id)
+		if held[id] == c {
+			delete(held, id)
+		}
 		p.src.mu.Unlock()
 		close(c)
 		p.settle()
@@ -123,6 +125,22 @@ func (p *program) hold(held map[string]chan struct{}, id string) (release func()
 }
 
 func (p *program) holdListing(id string) func() { return p.hold(p.src.listings, id) }
+
+// letThrough lets the listings of id asked from now on answer; the ones
+// already held stay so.
+func (p *program) letThrough(id string) {
+	p.src.mu.Lock()
+	defer p.src.mu.Unlock()
+	delete(p.src.listings, id)
+}
+
+// delete removes the entry id of folder, as a delete on the disk does.
+func (p *program) delete(folder, id string) {
+	p.src.mu.Lock()
+	defer p.src.mu.Unlock()
+	p.src.children[folder] = slices.DeleteFunc(slices.Clone(p.src.children[folder]),
+		func(n mockNode) bool { return n.id == id })
+}
 
 func (p *program) holdLookup(id string) func() { return p.hold(p.src.lookups, id) }
 
@@ -194,14 +212,25 @@ func (p *program) assertOn(current, selected string) {
 	}
 }
 
-func (p *program) assertPreview(ids ...string) {
-	p.t.Helper()
-	got := make([]string, 0, len(p.nav.previewItems))
-	for _, n := range p.nav.previewItems {
+func ids(nodes []mockNode) []string {
+	got := make([]string, 0, len(nodes))
+	for _, n := range nodes {
 		got = append(got, n.id)
 	}
-	if !slices.Equal(got, ids) {
-		p.t.Errorf("preview = %v, want %v", got, ids)
+	return got
+}
+
+func (p *program) assertPreview(want ...string) {
+	p.t.Helper()
+	if got := ids(p.nav.previewItems); !slices.Equal(got, want) {
+		p.t.Errorf("preview = %v, want %v", got, want)
+	}
+}
+
+func (p *program) assertItems(want ...string) {
+	p.t.Helper()
+	if got := ids(p.nav.currentItems); !slices.Equal(got, want) {
+		p.t.Errorf("items = %v, want %v", got, want)
 	}
 }
 
@@ -458,38 +487,178 @@ func TestModel_ALateAnswerThatLeadsNowhereMovesNothing(t *testing.T) {
 func TestModel_ASlowRefreshKeepsTheCursorAndDropsWhatIsGone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newProgram(t)
-		p.src.children["subfolder"] = []mockNode{{id: "deep", name: "Deep.mp3"}}
 		p.press("l")
+		p.src.children["subfolder"] = []mockNode{{id: "deep", name: "Deep.mp3"}}
+		releasePreview := p.holdListing("subfolder")
 		p.press("j")
-		p.press("k")
-		p.assertPreview("deep")
-		p.src.children["folder1"] = []mockNode{{id: "subfile", name: "SubFile.mp3"}}
+		p.press("k") // previews subfolder, held
 		release := p.holdListing("folder1")
+		p.delete("folder1", "subfolder")
 
 		p.move(p.nav.Refresh)
-		p.assertPreview() // the folder deleted is no longer previewed
-		p.assertShows("Opening Folder1…", true)
-		p.press("j") // a refresh is no opening: a cursor key leaves it
+		releasePreview()
+		p.assertPreview() // the folder deleted is not previewed
+		p.assertShows("Opening", false)
+		p.press("j") // a cursor key leaves the refresh
 		release()
 
 		p.assertOn("folder1", "subfile")
+		p.assertItems("subfile")
 		if !slices.Equal(p.src.forgotten, []string{"folder1"}) {
 			t.Errorf("listings forgotten = %v, want folder1: a read running may predate the delete", p.src.forgotten)
 		}
 	})
 }
 
-func TestModel_ARefreshReplacesAPendingOpening(t *testing.T) {
+// Whatever is asked while the refresh after a delete is waited for, the entry
+// deleted goes: when the refresh answers, or with the folder opened.
+func TestModel_NothingAskedMeanwhileDropsARefresh(t *testing.T) {
+	// deleted starts a program on root whose refresh after the delete of id is
+	// held.
+	deleted := func(t *testing.T, id string) (*program, func()) {
+		t.Helper()
+		p := newProgram(t)
+		release := p.holdListing("root")
+		p.delete("root", id)
+		p.move(p.nav.Refresh)
+		return p, release
+	}
+	t.Run("j, l, j", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			p, release := deleted(t, "folder1")
+
+			p.press("j")
+			p.press("l")
+			p.press("j")
+			release()
+
+			p.assertOn("root", "file1")
+			p.assertItems("folder2", "file1")
+		})
+	})
+
+	t.Run("l twice", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			p, release := deleted(t, "file1")
+
+			p.press("l")
+			p.press("l")
+			release()
+
+			p.assertOn("folder1", "subfolder")
+			if got := ids(p.nav.parentItems); !slices.Equal(got, []string{"folder1", "folder2"}) {
+				t.Errorf("parent column = %v, want folder1 and folder2", got)
+			}
+		})
+	})
+
+	t.Run("going to a path that is not there", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			p, release := deleted(t, "file1")
+
+			p.move(func() { _, _ = p.nav.NavigateTo("nope") })
+			release()
+
+			p.assertItems("folder1", "folder2")
+		})
+	})
+}
+
+// A refresh and an opening asked after it do not disturb each other, whichever
+// answers first.
+func TestModel_ARefreshAndAnOpeningWaitedForTogether(t *testing.T) {
+	// both starts a program on root, on folder2, its refresh and the opening of
+	// folder2 held apart.
+	both := func(t *testing.T) (p *program, refresh, opening func()) {
+		t.Helper()
+		p = newProgram(t)
+		p.press("j")
+		refresh = p.holdListing("root")
+		p.delete("root", "file1")
+		p.move(p.nav.Refresh)
+		p.letThrough("root")
+		opening = p.holdListing("folder2")
+		p.press("l")
+		return p, refresh, opening
+	}
+
+	t.Run("the refresh first", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			p, refresh, opening := both(t)
+
+			refresh()
+			p.assertOn("root", "folder2")
+			p.assertItems("folder1", "folder2")
+			p.assertShows("Opening Folder2…", true)
+			opening()
+
+			p.assertOn("folder2", "")
+		})
+	})
+
+	t.Run("the opening first", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			p, refresh, opening := both(t)
+
+			opening()
+			p.assertOn("folder2", "")
+			refresh()
+
+			p.assertOn("folder2", "")
+			p.assertItems()
+		})
+	})
+}
+
+func TestModel_ANewRefreshReplacesTheOneWaitedFor(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newProgram(t)
-		release := p.holdListing("folder1")
-		p.press("l")
-
+		first := p.holdListing("root")
 		p.move(p.nav.Refresh)
+		second := p.holdListing("root")
+		p.delete("root", "file1")
+		p.move(p.nav.Refresh)
+
+		second()
+		p.src.children["root"] = nil // what the first one reads
+		first()
+
+		p.assertItems("folder1", "folder2")
+	})
+}
+
+// A refresh that fails empties the list and says nothing.
+func TestModel_ASlowRefreshThatFailsEmptiesTheListSilently(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newProgram(t)
+		release := p.holdListing("root")
+		p.move(p.nav.Refresh)
+		p.src.unlistable = map[string]error{"root": errors.New("the share is gone")}
+
 		release()
 
-		p.assertOn("root", "folder1")
+		p.assertItems()
+		if len(p.actions) != 0 {
+			t.Errorf("actions = %v, want none", p.actions)
+		}
 	})
+}
+
+// Only a slow source is spared the second listing of the parent: any other is
+// read again for the left column.
+func TestModel_EnteringListsTheParentOfASourceThatIsNotSlow(t *testing.T) {
+	source := newTestSourceWithParent()
+	nav, err := New[mockNode](source)
+	if err != nil {
+		t.Fatalf("New() = %v", err)
+	}
+	source.children["root"] = source.children["root"][:1]
+
+	nav, _ = nav.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	if got := ids(nav.parentItems); !slices.Equal(got, []string{"folder1"}) {
+		t.Errorf("parent column = %v, want what root holds now", got)
+	}
 }
 
 // A folder entered while a refresh is waited for reads its parent: the items
@@ -545,7 +714,7 @@ func held(src *FileSource) (release func(), reads func() int) {
 	answer := make(chan struct{})
 	var mu sync.Mutex
 	n := 0
-	src.ReadDir = func(path string) ([]os.DirEntry, error) {
+	src.readDir = func(path string) ([]os.DirEntry, error) {
 		mu.Lock()
 		n++
 		mu.Unlock()
@@ -661,7 +830,7 @@ func TestNew_ASlowPreviewDoesNotHoldIt(t *testing.T) {
 			t.Fatalf("new file source: %v", err)
 		}
 		answer := make(chan struct{})
-		src.ReadDir = func(path string) ([]os.DirEntry, error) {
+		src.readDir = func(path string) ([]os.DirEntry, error) {
 			if filepath.Base(path) == "album" {
 				<-answer
 			}

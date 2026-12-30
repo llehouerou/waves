@@ -48,22 +48,34 @@ func (s *share) hold(t *testing.T, folder string) (release func(err error)) {
 	return release
 }
 
-func (s *share) readDir(path string) ([]os.DirEntry, error) {
+// wait waits for the share to answer for folder, when it is the one held.
+func (s *share) wait(folder string) error {
 	s.mu.Lock()
 	held := s.held
-	if path != s.folder {
+	if folder != s.folder {
 		held = nil
 	}
 	s.mu.Unlock()
-	if held != nil {
-		<-held
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.err != nil {
-			return nil, s.err
-		}
+	if held == nil {
+		return nil
 	}
-	return os.ReadDir(path)
+	<-held
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.err
+}
+
+// shareSource is a file source whose listings go through a share.
+type shareSource struct {
+	*navigator.FileSource
+	share *share
+}
+
+func (s shareSource) Children(parent navigator.FileNode) ([]navigator.FileNode, error) {
+	if err := s.share.wait(parent.ID()); err != nil {
+		return nil, err
+	}
+	return s.FileSource.Children(parent)
 }
 
 // newShareNav is a file navigator in dir whose listings go through s.
@@ -73,8 +85,7 @@ func newShareNav(t *testing.T, dir string, s *share) navigator.Model[navigator.F
 	if err != nil {
 		t.Fatalf("new file source: %v", err)
 	}
-	source.ReadDir = s.readDir
-	nav, err := navigator.New(source)
+	nav, err := navigator.New[navigator.FileNode](shareSource{source, s})
 	if err != nil {
 		t.Fatalf("new navigator: %v", err)
 	}

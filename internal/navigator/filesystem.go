@@ -36,9 +36,9 @@ func (n FileNode) IconType() IconType {
 // may be on a share.
 type FileSource struct {
 	root string
-	// ReadDir reads the entries of a folder: os.ReadDir. Tests replace it to
+	// readDir reads the entries of a folder: os.ReadDir. Tests replace it to
 	// hold a folder.
-	ReadDir func(string) ([]os.DirEntry, error)
+	readDir func(string) ([]os.DirEntry, error)
 	// listings holds one read per folder at a time: a stuck one holds a system
 	// thread.
 	listings singleflight.Group
@@ -50,7 +50,7 @@ func NewFileSource(startPath string) (*FileSource, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FileSource{root: absPath, ReadDir: os.ReadDir}, nil
+	return &FileSource{root: absPath, readDir: os.ReadDir}, nil
 }
 
 func (s *FileSource) Root() FileNode {
@@ -83,7 +83,7 @@ func (s *FileSource) ForgetListing(node FileNode) { s.listings.Forget(node.path)
 
 // list reads folder for Children.
 func (s *FileSource) list(folder string) ([]FileNode, error) {
-	entries, err := s.ReadDir(folder)
+	entries, err := s.readDir(folder)
 	if err != nil {
 		return nil, err
 	}

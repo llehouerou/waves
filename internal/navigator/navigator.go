@@ -26,7 +26,7 @@ type Model[T Node] struct {
 	// The reads of a SlowSource that outlived listGrace (see loading.go).
 	moving     request.Pending // the move waited for
 	opening    string          // the name of what the move opens
-	refreshing bool            // the last move asked is a Refresh
+	refreshing request.Pending // the Refresh waited for
 	previewing request.Pending // the preview waited for
 	reads      []tea.Cmd       // the commands not handed out by Reads yet
 }
@@ -75,26 +75,7 @@ func (m Model[T]) IsFavorite(trackID int64) bool {
 // navigator does not move then. A SlowSource that has not answered yet returns
 // true: the navigator moves when it does, or says then what failed.
 func (m *Model[T]) NavigateTo(id string) (bool, error) {
-	source := m.source
-	return m.goTo(id, func() listing[T] {
-		node, ok, err := source.NodeFromID(id)
-		if err != nil || !ok {
-			return listing[T]{err: err}
-		}
-		if node.IsContainer() {
-			return listDest(source, node, nil)
-		}
-
-		// Navigate to parent directory and select the file
-		parent := source.Parent(node)
-		if parent == nil {
-			return listing[T]{}
-		}
-		l := listDest(source, *parent, nil)
-		name := node.DisplayName()
-		l.on = func(n T) bool { return n.DisplayName() == name }
-		return l
-	})
+	return m.goTo(id, true)
 }
 
 // FocusByID navigates to the parent of the node and focuses on it. It
@@ -103,11 +84,25 @@ func (m *Model[T]) NavigateTo(id string) (bool, error) {
 // move then. A SlowSource that has not answered yet returns true, as for
 // NavigateTo.
 func (m *Model[T]) FocusByID(id string) (bool, error) {
+	return m.goTo(id, false)
+}
+
+// goTo looks id up and moves into it, when it is a container and enter is set,
+// else into its parent, the cursor on it. It reports whether the navigator has
+// moved or waits to.
+func (m *Model[T]) goTo(id string, enter bool) (bool, error) {
 	source := m.source
-	return m.goTo(id, func() listing[T] {
+	name := ""
+	if slow, ok := source.(SlowSource[T]); ok {
+		name = slow.NameOf(id)
+	}
+	moved, err := m.move(name, func() listing[T] {
 		node, ok, err := source.NodeFromID(id)
 		if err != nil || !ok {
 			return listing[T]{err: err}
+		}
+		if enter && node.IsContainer() {
+			return listDest(source, node, nil)
 		}
 		parent := source.Parent(node)
 		if parent == nil {
@@ -117,16 +112,6 @@ func (m *Model[T]) FocusByID(id string) (bool, error) {
 		l.on = func(n T) bool { return n.ID() == id }
 		return l
 	})
-}
-
-// goTo moves to what fn looks up under id. It reports whether the navigator
-// has moved or waits to.
-func (m *Model[T]) goTo(id string, fn func() listing[T]) (bool, error) {
-	name := ""
-	if slow, ok := m.source.(SlowSource[T]); ok {
-		name = slow.NameOf(id)
-	}
-	moved, err := m.move(name, false, fn)
 	return moved || m.moving.Waiting(), err
 }
 
@@ -169,10 +154,9 @@ func (m Model[T]) Update(msg tea.Msg) (Model[T], tea.Cmd) {
 		switch {
 		case m.moving.Take(msg.request):
 			navChanged, err = m.land(msg.listing)
-			if m.refreshing {
-				err = nil // not told, as for a Refresh that answers at once
-			}
-		case m.previewing.Take(msg.request) && msg.listing.err == nil:
+		case m.refreshing.Take(msg.request):
+			m.refreshed(msg.listing)
+		case m.previewing.Take(msg.request):
 			m.previewItems = msg.listing.items
 		}
 
@@ -282,11 +266,10 @@ func (m *Model[T]) enterSelected() (bool, error) {
 	// folder shown, unless a refresh waited for says what is shown may be gone.
 	var parent []T
 	_, slow := source.(SlowSource[T])
-	stale := m.refreshing && m.moving.Waiting()
-	if slow && !stale {
+	if slow && !m.refreshing.Waiting() {
 		parent = m.currentItems
 	}
-	return m.move(selected.DisplayName(), false, func() listing[T] { return listDest(source, selected, parent) })
+	return m.move(selected.DisplayName(), func() listing[T] { return listDest(source, selected, parent) })
 }
 
 // goToParent moves to the parent of the current container, its cursor on the
@@ -298,7 +281,7 @@ func (m *Model[T]) goToParent() (bool, error) {
 		return false, nil
 	}
 	source, dest, prevID := m.source, *parent, m.current.ID()
-	return m.move(dest.DisplayName(), false, func() listing[T] {
+	return m.move(dest.DisplayName(), func() listing[T] {
 		l := listDest(source, dest, nil)
 		l.on = func(n T) bool { return n.ID() == prevID }
 		return l

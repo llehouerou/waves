@@ -65,7 +65,7 @@ func (m *Model[T]) Reads() tea.Cmd {
 func listDest[T Node](source Source[T], dest T, parent []T) listing[T] {
 	items, err := source.Children(dest)
 	if err != nil {
-		return listing[T]{items: items, err: err}
+		return listing[T]{dest: dest, err: err}
 	}
 	if parent == nil {
 		parent = listParent(source, dest)
@@ -91,9 +91,8 @@ func listParent[T Node](source Source[T], node T) []T {
 // then the navigator stays where it is and its header says it opens name. The
 // latest move asked wins. It reports whether the navigator has moved, and the
 // error of a read that answered at once and failed: it stays then.
-func (m *Model[T]) move(name string, refresh bool, fn func() listing[T]) (bool, error) {
+func (m *Model[T]) move(name string, fn func() listing[T]) (bool, error) {
 	m.moving.Forget()
-	m.refreshing = refresh
 	l, ok := m.read(&m.moving, fn)
 	if !ok {
 		m.opening = name
@@ -104,30 +103,29 @@ func (m *Model[T]) move(name string, refresh bool, fn func() listing[T]) (bool, 
 
 // land applies the listing of a move.
 func (m *Model[T]) land(l listing[T]) (bool, error) {
-	if m.refreshing {
-		m.currentItems = l.items // a refresh that failed empties the list
-	}
 	if l.err != nil || !l.found {
 		return false, l.err
 	}
 	m.current = l.dest
 	m.currentItems = l.items
-	if m.refreshing {
-		m.cursor.ClampToBounds(len(m.currentItems))
-	} else {
-		m.cursor.Reset()
-		if l.on != nil {
-			m.jumpTo(l.on)
-		}
+	m.cursor.Reset()
+	if l.on != nil {
+		m.jumpTo(l.on)
 	}
-	m.parentItems = l.parent
-	currentID := m.current.ID()
-	m.parentCursor = slices.IndexFunc(l.parent, func(n T) bool { return n.ID() == currentID })
+	m.setParent(l.parent)
 	m.updatePreview()
 	return true, nil
 }
 
-// Refresh reloads the current directory contents.
+// setParent sets the left column, its cursor on the current container.
+func (m *Model[T]) setParent(items []T) {
+	m.parentItems = items
+	currentID := m.current.ID()
+	m.parentCursor = slices.IndexFunc(items, func(n T) bool { return n.ID() == currentID })
+}
+
+// Refresh reloads the current directory contents. It is no move: it is waited
+// for apart from one, and only a new Refresh replaces it.
 func (m *Model[T]) Refresh() {
 	source, current := m.source, m.current
 	if slow, ok := source.(SlowSource[T]); ok {
@@ -137,8 +135,26 @@ func (m *Model[T]) Refresh() {
 		m.previewItems = nil
 		m.previewing.Forget()
 	}
-	// A listing that fails is not told.
-	_, _ = m.move(current.DisplayName(), true, func() listing[T] { return listDest(source, current, nil) })
+	m.refreshing.Forget()
+	l, ok := m.read(&m.refreshing, func() listing[T] { return listDest(source, current, nil) })
+	if ok {
+		m.refreshed(l)
+	}
+}
+
+// refreshed applies the listing of a Refresh, unless the navigator has left the
+// container it lists. A listing that failed empties the list and is not told.
+func (m *Model[T]) refreshed(l listing[T]) {
+	if l.dest.ID() != m.current.ID() {
+		return
+	}
+	m.currentItems = l.items
+	if l.err != nil {
+		return
+	}
+	m.cursor.ClampToBounds(len(m.currentItems))
+	m.setParent(l.parent)
+	m.updatePreview()
 }
 
 // updatePreview loads the preview content for the selected item.
@@ -174,9 +190,12 @@ func (m *Model[T]) updatePreview() {
 		source := m.source
 		l, ok := m.read(&m.previewing, func() listing[T] {
 			items, err := source.Children(selected)
-			return listing[T]{items: items, err: err}
+			if err != nil {
+				return listing[T]{} // a preview that fails shows nothing
+			}
+			return listing[T]{items: items}
 		})
-		if ok && l.err == nil {
+		if ok {
 			m.previewItems = l.items
 		}
 	}
