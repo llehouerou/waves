@@ -197,9 +197,8 @@ func TestBindingsKeysAreProducibleByBubbleTea(t *testing.T) {
 	}
 }
 
-// A terminal on the legacy xterm encoding drops the shift of an arrow, so
-// Alt+Shift+Left arrives as alt alone: the long seek is bound to alt+left and
-// alt+right as well, and both keys reach it.
+// The long seek is on alt+arrow as well as alt+shift+arrow, whose shift does not
+// always reach the terminal.
 func TestLongSeekIsBoundToAltAlone(t *testing.T) {
 	r := NewResolver(Bindings)
 	for _, tc := range []struct {

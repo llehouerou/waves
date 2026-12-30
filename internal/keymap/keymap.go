@@ -72,9 +72,8 @@ var Bindings = []Binding{
 	{ActionLastTrack, []string{"end"}, "Last track", ContextPlayback},
 	{ActionSeekBack, []string{"shift+left"}, "Seek -5s", ContextPlayback},
 	{ActionSeekForward, []string{"shift+right"}, "Seek +5s", ContextPlayback},
-	// alt+left and alt+right are bound as well: a terminal on the legacy xterm
-	// encoding drops the shift of an arrow, so Alt+Shift+Left arrives as alt
-	// alone there, and only these keys reach the long seek.
+	// alt+left and alt+right too: where Alt+Shift switches the keyboard layout
+	// (XKB grp:alt_shift_toggle), the terminal is not told of the shift.
 	{ActionSeekBackLong, []string{"alt+shift+left", "alt+left"}, "Seek -15s", ContextPlayback},
 	{ActionSeekForwardLong, []string{"alt+shift+right", "alt+right"}, "Seek +15s", ContextPlayback},
 	{ActionTogglePlayerDisplay, []string{"v"}, "Toggle player display", ContextPlayback},
