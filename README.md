@@ -168,7 +168,7 @@ Each run uses a temporary home and two generated FLAC tracks. Press `F2`, select
 
 ## Controls
 
-Press `?` at any time to show the keybinding help popup.
+Press `?` at any time to show the keybinding help popup. In it, `/` filters the list by description or key, and `esc` clears the filter.
 
 The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by key position.
 
@@ -218,7 +218,7 @@ The letter shortcuts also work on a Russian (ЙЦУКЕН) keyboard layout, by k
 | `+`, `=` / `-` | Volume up/down one step: a tenth of the current level, at least 1% |
 | `M` | Toggle mute |
 | `Shift+Left/Right` | Seek -/+5 seconds |
-| `Alt+Shift+Left/Right` | Seek -/+15 seconds |
+| `Alt+Shift+Left/Right`, `Alt+Left/Right` | Seek -/+15 seconds |
 | `PgDown` / `PgUp` | Next/previous track |
 | `Home` / `End` | First/last track |
 

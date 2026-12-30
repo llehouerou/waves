@@ -104,21 +104,9 @@ func (p *SortingPopup) findCriterion(field SortField) int {
 	return -1
 }
 
-// walk moves the cursor by rows through the fields, stopping at the ends of
-// the list: up and down and the wheel all take this step.
-func (p *SortingPopup) walk(rows int) {
-	p.cursor = min(max(p.cursor+rows, 0), SortFieldCount-1)
-}
-
-// Update implements popup.Popup. The wheel walks the fields one at a time,
-// as up and down do.
+// Update implements popup.Popup.
 func (p *SortingPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	if !p.active {
-		return p, nil
-	}
-
-	if mouse, ok := msg.(tea.MouseMsg); ok {
-		p.walk(popup.WheelStep(mouse))
 		return p, nil
 	}
 
@@ -129,9 +117,13 @@ func (p *SortingPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 
 	switch keymap.Canonical(keyMsg) {
 	case keyUp, "k":
-		p.walk(-1)
+		if p.cursor > 0 {
+			p.cursor--
+		}
 	case keyDown, "j":
-		p.walk(1)
+		if p.cursor < SortFieldCount-1 {
+			p.cursor++
+		}
 	case keySpace: // Space toggles selection
 		field := SortField(p.cursor)
 		if idx := p.findCriterion(field); idx >= 0 {

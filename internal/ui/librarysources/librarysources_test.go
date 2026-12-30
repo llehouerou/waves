@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/llehouerou/waves/internal/ui/action"
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
@@ -461,43 +459,5 @@ func TestReset(t *testing.T) {
 	// Should be back to list mode
 	if err := h.AssertViewContains("a: add"); err != "" {
 		t.Error(err)
-	}
-}
-
-// The wheel walks the sources one at a time, as up and down do, and stops at
-// the ends of the list. A path being typed takes nothing.
-func TestListMode_WheelWalksTheSources(t *testing.T) {
-	h := newTestPopup([]string{"/first", "/second", "/third"})
-
-	m, ok := h.Popup().(*Model)
-	if !ok {
-		t.Fatal("expected *Model")
-	}
-
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown}) // past the last
-	if m.SelectedPath() != "/third" {
-		t.Errorf("SelectedPath = %q, want /third", m.SelectedPath())
-	}
-
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
-	if m.SelectedPath() != "/first" {
-		t.Errorf("SelectedPath = %q, want /first", m.SelectedPath())
-	}
-
-	heldPos, heldPath := m.cursor.Pos(), m.SelectedPath()
-	h.SendKey("a") // a path being typed
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	if m.mode != modeAdd {
-		t.Errorf("mode = %d, want the path being typed", m.mode)
-	}
-	if got := m.cursor.Pos(); got != heldPos {
-		t.Errorf("cursor = %d after a notch down while a path is typed, want %d: the list stays where it was",
-			got, heldPos)
-	}
-	if got := m.SelectedPath(); got != heldPath {
-		t.Errorf("SelectedPath = %q after a notch down while a path is typed, want %q", got, heldPath)
 	}
 }

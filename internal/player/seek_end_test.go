@@ -2,6 +2,7 @@ package player
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gopxl/beep/v2"
@@ -65,5 +66,33 @@ func TestSeekPastEndEndsTheTrack(t *testing.T) {
 	case <-p.FinishedChan():
 		t.Fatal("second finished signal: the queue would advance twice")
 	default:
+	}
+}
+
+// A seek silences the output while it jumps, then gives back the sound, unless
+// the user muted it, before the seek or during it.
+func TestSeekKeepsTheMute(t *testing.T) {
+	for name, tt := range map[string]struct {
+		before, during bool
+	}{
+		"not muted":            {},
+		"muted before":         {before: true, during: true},
+		"muted during it":      {during: true},
+		"sound back during it": {before: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := playingPlayer(&seekableMock{mockStreamer{samples: 44100}})
+				p.SetMuted(tt.before)
+
+				go p.seekTo(500 * time.Millisecond)
+				synctest.Wait() // it waits for the buffer to clear
+				p.SetMuted(tt.during)
+				time.Sleep(time.Second)
+				synctest.Wait()
+
+				assert.Equal(t, tt.during, p.volume.Silent)
+			})
+		})
 	}
 }

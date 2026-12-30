@@ -201,7 +201,7 @@ func (p *Player) seekTo(target time.Duration) {
 
 	speaker.Lock()
 	if p.volume != nil {
-		p.volume.Silent = false
+		p.volume.Silent = p.Muted()
 	}
 	speaker.Unlock()
 }

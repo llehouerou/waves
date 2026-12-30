@@ -9,15 +9,6 @@ import (
 	"github.com/llehouerou/waves/internal/ui/testutil"
 )
 
-// wheel sends one notch of the wheel, down or up.
-func wheel(h *testutil.PopupHarness, down bool) {
-	button := tea.MouseWheelUp
-	if down {
-		button = tea.MouseWheelDown
-	}
-	h.SendMsg(tea.MouseWheelMsg{Button: button})
-}
-
 func newTestGroupingPopup(fields []GroupField, sortOrder SortOrder, dateField DateFieldType) *testutil.PopupHarness {
 	p := NewGroupingPopup()
 	p.Show(fields, sortOrder, dateField, 80, 24)
@@ -558,43 +549,5 @@ func TestGroupingPopup_Reset(t *testing.T) {
 
 	if p.Active() {
 		t.Error("expected Active=false after Reset")
-	}
-}
-
-// The wheel walks the rows the cursor walks: one notch down puts it on the
-// next field, and one notch up back on the one before.
-func TestGroupingPopup_WheelWalksTheRows(t *testing.T) {
-	h := newTestGroupingPopup(nil, SortDesc, DateFieldBest)
-
-	wheel(h, true)  // Genre
-	wheel(h, true)  // Label
-	wheel(h, false) // back to Genre
-
-	h.SendKey("space")
-	h.SendEnter()
-
-	result := getGroupingApplied(t, h)
-	if len(result.Fields) != 1 || result.Fields[0] != GroupFieldGenre {
-		t.Errorf("Fields = %v, want [GroupFieldGenre]", result.Fields)
-	}
-}
-
-// At the ends of the list the wheel turns nothing further.
-func TestGroupingPopup_WheelStopsAtTheEndsOfTheList(t *testing.T) {
-	h := newTestGroupingPopup(nil, SortDesc, DateFieldBest)
-
-	for range GroupFieldCount + 5 {
-		wheel(h, true)
-	}
-	for range GroupFieldCount + 5 {
-		wheel(h, false)
-	}
-
-	h.SendKey("space")
-	h.SendEnter()
-
-	result := getGroupingApplied(t, h)
-	if len(result.Fields) != 1 || result.Fields[0] != GroupFieldArtist {
-		t.Errorf("Fields = %v, want [GroupFieldArtist]", result.Fields)
 	}
 }

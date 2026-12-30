@@ -120,19 +120,3 @@ func TestSimilarArtists_TakesItsAnswerOnce(t *testing.T) {
 		t.Errorf("cursor = %d, want it left on the second row", m.cursor)
 	}
 }
-
-// The wheel walks the artists one at a time, as up and down do, and wraps at
-// the ends of the list.
-func TestSimilarArtists_WheelWalksTheArtists(t *testing.T) {
-	h, m, _ := listingPopup(t) // two artists, the cursor on the second
-
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	if m.cursor != 0 {
-		t.Errorf("cursor = %d after a notch down on the last of two, want 0: it wraps", m.cursor)
-	}
-
-	h.SendMsg(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
-	if m.cursor != 1 {
-		t.Errorf("cursor = %d after a notch up on the first, want 1: it wraps", m.cursor)
-	}
-}

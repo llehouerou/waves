@@ -852,31 +852,3 @@ func TestModel_View_CutsALongNameBesideARightColumnByDisplayWidth(t *testing.T) 
 		})
 	}
 }
-
-// The wheel walks the matches one at a time, as up and down do, and stops at
-// the ends of the list. A click turns nothing.
-func TestModel_WheelWalksTheMatches(t *testing.T) {
-	m := New()
-	m.SetItems([]Item{
-		testItem{filter: "first", display: "First"},
-		testItem{filter: "second", display: "Second"},
-		testItem{filter: "third", display: "Third"},
-	})
-
-	m, _ = m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	m, _ = m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	m, _ = m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown}) // past the last
-	if m.cursor != 2 {
-		t.Errorf("cursor = %d after three notches down, want 2", m.cursor)
-	}
-
-	m, _ = m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
-	if m.cursor != 1 {
-		t.Errorf("cursor = %d after a notch up, want 1", m.cursor)
-	}
-
-	m, _ = m.Update(tea.MouseClickMsg{Button: tea.MouseLeft})
-	if m.cursor != 1 {
-		t.Errorf("cursor = %d after a click, want 1", m.cursor)
-	}
-}

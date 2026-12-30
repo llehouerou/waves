@@ -109,14 +109,6 @@ func (m *Model) SetPosition(pos time.Duration) {
 	}
 }
 
-// scrollBy turns the lyrics down for a positive count of lines and up for a
-// negative one, off the auto-scroll that follows playback, and stops at the
-// ends of the lyrics.
-func (m *Model) scrollBy(lines int) {
-	m.autoScroll = false
-	m.scrollOffset = min(max(m.scrollOffset+lines, 0), m.maxScroll())
-}
-
 // centerCurrentLine adjusts scroll to center the current line.
 func (m *Model) centerCurrentLine() {
 	if m.currentLine < 0 || m.lyrics == nil {
@@ -138,15 +130,6 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
-	case tea.MouseMsg:
-		// The wheel turns the lyrics one line at a time, as j and k do.
-		switch popup.WheelStep(msg) {
-		case popup.WheelDown:
-			m.scrollBy(1)
-		case popup.WheelUp:
-			m.scrollBy(-1)
-		}
-		return m, nil
 	case FetchedMsg:
 		return m.handleFetched(msg)
 	}
@@ -159,10 +142,17 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	case "esc", "q":
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
 	case "j", "down":
-		m.scrollBy(1)
+		m.autoScroll = false
+		maxScroll := m.maxScroll()
+		if m.scrollOffset < maxScroll {
+			m.scrollOffset++
+		}
 		return m, nil
 	case "k", "up":
-		m.scrollBy(-1)
+		m.autoScroll = false
+		if m.scrollOffset > 0 {
+			m.scrollOffset--
+		}
 		return m, nil
 	case "g":
 		m.autoScroll = false

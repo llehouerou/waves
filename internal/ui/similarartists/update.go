@@ -12,13 +12,6 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
 	case FetchResultMsg:
 		return m.handleFetchResult(msg), nil
-	case tea.MouseMsg:
-		// The wheel walks the artists one at a time, as up and down do, and
-		// wraps at the ends of the list.
-		if rows := popup.WheelStep(msg); rows != popup.WheelNone && m.totalItems() > 0 {
-			m.cursor = (m.cursor + rows + m.totalItems()) % m.totalItems()
-		}
-		return m, nil
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	}

@@ -45,9 +45,6 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 
-	case tea.MouseMsg:
-		return m.handleWheel(msg)
-
 	case tea.PasteMsg:
 		m.typeText(msg.Content)
 		return m, nil
@@ -130,58 +127,6 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 	return p, cmd
 }
 
-// handleWheel turns what the screen shown walks one row at a time for one notch
-// of the wheel, as up and down do. A screen with a name being typed takes
-// nothing.
-func (m *Model) handleWheel(msg tea.MouseMsg) (popup.Popup, tea.Cmd) {
-	rows := popup.WheelStep(msg)
-	if rows == popup.WheelNone {
-		return m, nil
-	}
-
-	switch m.state { //nolint:exhaustive // only these screens walk a list
-	case StateSelectTarget:
-		// len(m.targets) rows and the "New target" option under them
-		walk(&m.selectedIdx, rows, len(m.targets)+1)
-	case StateNewTarget:
-		// len(m.volumes) volumes and the "Custom folder" option under them
-		walk(&m.volumeIdx, rows, len(m.volumes)+1)
-	case StateNewTargetFolder:
-		walk(&m.dirIdx, rows, m.dirCount())
-	case StateNewTargetConfig, StateCustomFolderConfig:
-		m.walkStructure(rows)
-	}
-
-	return m, nil
-}
-
-// walk moves the cursor at idx by rows within n rows, stopping at its ends: up
-// and down and the wheel all take this step.
-func walk(idx *int, rows, n int) {
-	*idx = min(max(*idx+rows, 0), max(n-1, 0))
-}
-
-// dirCount is the number of rows of the folder listing: its directories, and
-// ".." when the folder is not the root.
-func (m *Model) dirCount() int {
-	n := len(m.directories)
-	if m.currentPath != "/" {
-		n++
-	}
-	return n
-}
-
-// walkStructure moves the cursor of the folder structure by rows, and the
-// structure with it.
-func (m *Model) walkStructure(rows int) {
-	next := min(max(m.structureIdx+rows, 0), 2)
-	if next == m.structureIdx {
-		return
-	}
-	m.structureIdx = next
-	m.updateFolderStructure()
-}
-
 // typeText adds what a key press or a paste types to the field of the screen
 // shown, if it has one.
 func (m *Model) typeText(s string) {
@@ -220,10 +165,15 @@ func (m *Model) handleSelectTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd
 		return m, func() tea.Msg { return ActionMsg(Close{}) }
 
 	case "up", "k":
-		walk(&m.selectedIdx, -1, len(m.targets)+1)
+		if m.selectedIdx > 0 {
+			m.selectedIdx--
+		}
 
 	case "down", "j":
-		walk(&m.selectedIdx, 1, len(m.targets)+1)
+		maxIdx := len(m.targets) // +1 for "New target" option
+		if m.selectedIdx < maxIdx {
+			m.selectedIdx++
+		}
 
 	case "d":
 		// Delete selected target
@@ -283,16 +233,23 @@ func (m *Model) handleSelectTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd
 }
 
 func (m *Model) handleNewTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
+	// volumeIdx can go from 0 to len(volumes) where len(volumes) is the "Custom folder" option
+	maxIdx := len(m.volumes)
+
 	switch keymap.Canonical(msg) {
 	case "esc":
 		m.state = StateSelectTarget
 		return m, nil
 
 	case "up", "k":
-		walk(&m.volumeIdx, -1, len(m.volumes)+1)
+		if m.volumeIdx > 0 {
+			m.volumeIdx--
+		}
 
 	case "down", "j":
-		walk(&m.volumeIdx, 1, len(m.volumes)+1)
+		if m.volumeIdx < maxIdx {
+			m.volumeIdx++
+		}
 
 	case "enter":
 		// Check if "Custom folder" is selected
@@ -335,8 +292,12 @@ func (m *Model) handleNewTargetKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
 
 //nolint:goconst // Key strings are clearer inline
 func (m *Model) handleNewTargetFolderKey(msg tea.KeyPressMsg) (popup.Popup, tea.Cmd) {
-	// ".." is a row of its own when the folder is not the root
+	// Calculate max index: directories + ".." if not at root
 	hasParent := m.currentPath != "/"
+	maxIdx := len(m.directories)
+	if hasParent {
+		maxIdx++ // Account for ".." entry at index 0
+	}
 
 	switch keymap.Canonical(msg) {
 	case "esc":
@@ -345,14 +306,18 @@ func (m *Model) handleNewTargetFolderKey(msg tea.KeyPressMsg) (popup.Popup, tea.
 		return m, nil
 
 	case "up", "k":
-		walk(&m.dirIdx, -1, m.dirCount())
+		if m.dirIdx > 0 {
+			m.dirIdx--
+		}
 
 	case "down", "j":
-		walk(&m.dirIdx, 1, m.dirCount())
+		if m.dirIdx < maxIdx-1 {
+			m.dirIdx++
+		}
 
 	case "enter":
 		// Navigate into selected directory
-		if m.dirCount() == 0 {
+		if maxIdx == 0 {
 			return m, nil
 		}
 
@@ -411,10 +376,16 @@ func (m *Model) handleNewTargetConfigKey(msg tea.KeyPressMsg) (popup.Popup, tea.
 		return m, nil
 
 	case "up", "k":
-		m.walkStructure(-1)
+		if m.structureIdx > 0 {
+			m.structureIdx--
+			m.updateFolderStructure()
+		}
 
 	case "down", "j":
-		m.walkStructure(1)
+		if m.structureIdx < 2 {
+			m.structureIdx++
+			m.updateFolderStructure()
+		}
 
 	case "1":
 		m.structureIdx = 0
@@ -538,10 +509,16 @@ func (m *Model) handleCustomFolderConfigKey(msg tea.KeyPressMsg) (popup.Popup, t
 		return m, nil
 
 	case "up", "k":
-		m.walkStructure(-1)
+		if m.structureIdx > 0 {
+			m.structureIdx--
+			m.updateFolderStructure()
+		}
 
 	case "down", "j":
-		m.walkStructure(1)
+		if m.structureIdx < 2 {
+			m.structureIdx++
+			m.updateFolderStructure()
+		}
 
 	case "1":
 		m.structureIdx = 0

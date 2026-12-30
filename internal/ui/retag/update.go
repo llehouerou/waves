@@ -37,8 +37,6 @@ func (m *Model) Update(msg tea.Msg) (uipopup.Popup, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
-	case tea.MouseMsg:
-		return m.handleWheel(msg)
 	case TagsReadMsg:
 		return m.handleTagsRead(msg)
 	case mbworkflow.SearchResultMsg:
@@ -85,9 +83,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
 	case "enter":
 		return m.handleEnter()
 	case "j", "down":
-		return m.handleDown()
+		return m.handleDown(key)
 	case "k", "up":
-		return m.handleUp()
+		return m.handleUp(key)
 	case "backspace":
 		return m.handleBackspace()
 	case "/":
@@ -100,23 +98,6 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (uipopup.Popup, tea.Cmd) {
 		}
 	}
 
-	return m, nil
-}
-
-// handleWheel turns what the popup shows one row at a time for one notch of
-// the wheel, as up and down do: the cursor of a list, the tags of the tag
-// preview, the failed files of the complete view. A query being typed takes
-// nothing, as it does for the keys.
-func (m *Model) handleWheel(msg tea.MouseMsg) (uipopup.Popup, tea.Cmd) {
-	if m.searchMode {
-		return m, nil
-	}
-	switch uipopup.WheelStep(msg) {
-	case uipopup.WheelDown:
-		return m.handleDown()
-	case uipopup.WheelUp:
-		return m.handleUp()
-	}
 	return m, nil
 }
 
@@ -239,30 +220,30 @@ func (m *Model) handleRetagFinished(msg core.RetagFinished) (uipopup.Popup, tea.
 	return m, nil
 }
 
-// handleDown turns what the popup shows one row down: the cursor of a list,
-// the tags of the tag preview, the failed files of the complete view.
-func (m *Model) handleDown() (uipopup.Popup, tea.Cmd) {
+// handleDown handles down/j key: the cursor of a list, the tags of the tag
+// preview, the failed files of the complete view.
+func (m *Model) handleDown(key string) (uipopup.Popup, tea.Cmd) {
 	switch m.state { //nolint:exhaustive // only handle list states
 	case StateReleaseGroupResults:
 		m.moveCursor(&m.releaseGroupCursor, m.releaseGroupCursor.Pos()+1, len(m.releaseGroups))
 	case StateReleaseResults:
 		m.moveCursor(&m.releaseCursor, m.releaseCursor.Pos()+1, len(m.releases))
 	default:
-		m.turn(1)
+		m.scroll(key)
 	}
 	return m, nil
 }
 
-// handleUp turns what the popup shows one row up: the cursor of a list, the
-// tags of the tag preview, the failed files of the complete view.
-func (m *Model) handleUp() (uipopup.Popup, tea.Cmd) {
+// handleUp handles up/k key: the cursor of a list, the tags of the tag
+// preview, the failed files of the complete view.
+func (m *Model) handleUp(key string) (uipopup.Popup, tea.Cmd) {
 	switch m.state { //nolint:exhaustive // only handle list states
 	case StateReleaseGroupResults:
 		m.moveCursor(&m.releaseGroupCursor, m.releaseGroupCursor.Pos()-1, len(m.releaseGroups))
 	case StateReleaseResults:
 		m.moveCursor(&m.releaseCursor, m.releaseCursor.Pos()-1, len(m.releases))
 	default:
-		m.turn(-1)
+		m.scroll(key)
 	}
 	return m, nil
 }
@@ -278,32 +259,15 @@ func (m *Model) moveCursor(c *cursor.Cursor, to, n int) {
 	c.SetOffset(m.page().First())
 }
 
-// offsetOf is the offset of the list the user scrolls by hand, or nil when the
-// view shown has no such list: the tags of the tag preview, the failed files of
-// the complete view.
-func (m *Model) offsetOf() *int {
-	switch m.state { //nolint:exhaustive // only these views have a list that moves
-	case StateTagPreview:
-		return &m.tagOffset
-	case StateComplete:
-		return &m.failedOffset
-	}
-	return nil
-}
-
-// scroll moves the list of the view the popup shows by key, stopping at its
-// first item and at its last page.
+// scroll scrolls the list the user scrolls by hand by key, stopping at its
+// first item and at its last page: the tags of the tag preview, the failed
+// files of the complete view. Elsewhere it does nothing.
 func (m *Model) scroll(key string) {
-	if offset := m.offsetOf(); offset != nil {
-		*offset = m.page().Scroll(key)
-	}
-}
-
-// turn turns the list of the view the popup shows by rows of the wheel, one row
-// per notch, stopping at its first item and at its last page.
-func (m *Model) turn(rows int) {
-	if offset := m.offsetOf(); offset != nil {
-		*offset = m.page().ScrollBy(rows)
+	switch m.state { //nolint:exhaustive // the other lists do not scroll by hand
+	case StateTagPreview:
+		m.tagOffset = m.page().Scroll(key)
+	case StateComplete:
+		m.failedOffset = m.page().Scroll(key)
 	}
 }
 

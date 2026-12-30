@@ -114,13 +114,6 @@ func (m *Model) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 			m.inputText += ui.Printable(msg.Content)
 		}
 
-	case tea.MouseMsg:
-		// The wheel walks the sources one at a time, as up and down do; a path
-		// being typed takes nothing.
-		if rows := popup.WheelStep(msg); rows != popup.WheelNone && m.mode == modeList {
-			m.cursor.Move(rows, len(m.sources), 0)
-		}
-
 	case tea.KeyPressMsg:
 		m.errorMessage = ""
 

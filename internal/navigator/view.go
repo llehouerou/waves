@@ -30,6 +30,9 @@ func (m Model[T]) View() string {
 	listHeight := m.listHeight()
 
 	path := m.source.DisplayPath(m.current)
+	if m.moving.Waiting() {
+		path = "Opening " + m.opening + "…"
+	}
 	header := headerStyle().Render(render.TruncateAndPad(path, innerWidth))
 	separator := render.Separator(innerWidth)
 
@@ -47,9 +50,12 @@ func (m Model[T]) View() string {
 	currentCol := m.renderColumn(m.currentItems, m.cursor.Pos(), m.cursor.Offset(), currentColWidth, listHeight, columnCurrent)
 
 	var previewCol []string
-	if m.previewLines != nil {
+	switch {
+	case m.previewing.Waiting():
+		previewCol = m.renderPreviewLines([]string{"  Loading…"}, previewColWidth, listHeight)
+	case m.previewLines != nil:
 		previewCol = m.renderPreviewLines(m.previewLines, previewColWidth, listHeight)
-	} else {
+	default:
 		previewCol = m.renderColumn(m.previewItems, -1, 0, previewColWidth, listHeight, columnPreview)
 	}
 

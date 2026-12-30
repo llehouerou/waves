@@ -110,20 +110,9 @@ func (p *GroupingPopup) SetSize(width, height int) {
 	p.height = height
 }
 
-// Update implements popup.Popup. The wheel walks the rows the cursor walks,
-// one row at a time, as up and down do.
+// Update implements popup.Popup.
 func (p *GroupingPopup) Update(msg tea.Msg) (popup.Popup, tea.Cmd) {
 	if !p.active {
-		return p, nil
-	}
-
-	if mouse, ok := msg.(tea.MouseMsg); ok {
-		switch popup.WheelStep(mouse) {
-		case popup.WheelUp:
-			p.navigateUp()
-		case popup.WheelDown:
-			p.navigateDown()
-		}
 		return p, nil
 	}
 
