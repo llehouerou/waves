@@ -53,8 +53,7 @@ type Model struct {
 	HasLibrarySources    bool                     // false only once a read of the sources listed none
 	Slskd                config.SlskdConfig       // slskd configuration
 	MusicBrainz          config.MusicBrainzConfig // MusicBrainz configuration
-	LastSeekTime         time.Time
-	LastVolumeScrollTime time.Time // Debounce for mouse wheel volume control
+	LastVolumeScrollTime time.Time                // Debounce for mouse wheel volume control
 	// Tick lifecycle (issue #28): tickGen is the only currently-valid tick
 	// generation; tickRunning is true while a chain is alive. Together they
 	// guarantee at most one live 1s tick chain. Mutate only via tick.go.

@@ -346,3 +346,20 @@ func TestVolumeInputs_RaiseAndLowerTheVolume(t *testing.T) {
 		}
 	}
 }
+
+// Every press of the seek keys reaches the player, one after another: the
+// player accumulates the deltas of a burst onto one target, so nothing is
+// dropped on the way.
+func TestSeekKeys_ReachThePlayerOneAfterAnother(t *testing.T) {
+	m, mock := playingABC(t)
+	m.loadingState = loadingDone
+
+	for _, key := range []string{"shift+right", "shift+right", "shift+left"} {
+		m, _ = updateModel(t, m, keyMsg(key))
+	}
+
+	want := []time.Duration{5 * time.Second, 5 * time.Second, -5 * time.Second}
+	if got := mock.SeekCalls(); !slices.Equal(got, want) {
+		t.Errorf("seek calls = %v, want %v", got, want)
+	}
+}

@@ -179,11 +179,8 @@ func (m Model) handleOSequence(key string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// handleSeek handles seek operations with debouncing.
+// handleSeek sends every press to the core: the player accumulates the deltas
+// of a burst onto one target (issue #42), so presses are not dropped here.
 func (m *Model) handleSeek(seconds int) {
-	if time.Since(m.LastSeekTime) < 150*time.Millisecond {
-		return
-	}
-	m.LastSeekTime = time.Now()
 	_ = m.Core.Playback().Seek(time.Duration(seconds) * time.Second)
 }
